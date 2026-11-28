@@ -1,78 +1,120 @@
-// The screenshot scenes behind ?shot=start|play|end. Each one starts a fresh world from the seed
-// and plays the real rules forward: the digger walks, digs a shaft down toward the nearest gems and
-// builds a few blocks (the sand falls, as the twist says), so the same seed always gives the same frame.
-import { GEM, LAVA, STEP } from './config.js';
-import { MODE_PLAY, MODE_TITLE } from './game.js';
+// The scenes behind ?shot=title and ?shot=play. Both start from the seeded world and apply a fixed
+// set of edits and a fixed camera, so a screenshot is identical every run: the title looks across
+// the valley at the chasm and the beacon, and the play shot stands on the lip beside a half-built
+// girder span. This is staging only; it drives the real world and the real camera.
 
-/** Hold the controls for `seconds` of play. */
-function play(game, seconds, controls) {
-  for (let t = 0; t < seconds; t += STEP) game.step(STEP, { move: 0, jump: false, slot: -1, dig: false, place: false, mouse: { x: 0, y: 0 }, ...controls });
+import { AIR, GIRDER, LANTERN, PLACEABLE_KINDS } from './sim/blocks.js';
+import { CHASM_CENTER_X, PLATEAU_HEIGHT } from './sim/worldgen.js';
+import { PLAYER_EYE_HEIGHT } from './sim/player.js';
+
+const CHASM_SHOT_Z = 48;
+
+/** Point a camera from `from` at `to`, using the game's yaw/pitch convention. */
+export function aimCamera(camera, from, to) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const dz = to.z - from.z;
+  const yaw = Math.atan2(-dx, -dz);
+  const pitch = Math.atan2(dy, Math.hypot(dx, dz));
+  camera.position.set(from.x, from.y, from.z);
+  camera.rotation.set(pitch, yaw, 0);
 }
 
-/** Dig straight down under the digger (both columns its body stands on) `depth` tiles, a tile at a time, falling as it goes. */
-function digDown(game, depth) {
-  for (let i = 0; i < depth; i += 1) {
-    const b = game.player.body;
-    const y = Math.floor(b.y + 1.75);
-    game.digAt(Math.floor(b.x), y);
-    game.digAt(Math.floor(b.x + 0.74), y);
-    play(game, 0.3, {});
+/** The plateau rim walking out from the canyon's middle: the first column back at plateau height. */
+function findLip(world, z, startX, direction) {
+  for (let step = 0; step < 26; step += 1) {
+    const x = startX + step * direction;
+    const top = world.topSolidY(x, z);
+    if (top >= PLATEAU_HEIGHT - 4) return { x, top };
   }
-}
-
-/** Dig the cells beside the digger, `steps` columns toward `side` (-1 or 1), walking into the gap. */
-function tunnel(game, side, steps) {
-  for (let i = 0; i < steps; i += 1) {
-    const b = game.player.body;
-    const x = Math.floor(b.x + 0.35) + side;
-    const y = Math.floor(b.y + 1.2);
-    game.digAt(x, y);
-    game.digAt(x, y - 1);
-    play(game, 0.1, { move: side });
-  }
+  return { x: startX, top: world.topSolidY(startX, z) };
 }
 
 /**
- * Set `game` to the named scene (start, play or end; any other name is start), returning the best time
- * the screen shows.
+ * Lay two short girder stubs out over the chasm, one from each lip, with a lantern on each end: the
+ * unfinished span the player is meant to bridge. Anchored into solid ground, nothing floating.
  */
-export function stageShot(name, game) {
-  game.reset();
-  if (name !== 'play' && name !== 'end') {
-    game.run.mode = MODE_TITLE;
-    return 0;
+function buildBridgeStubs(world) {
+  const startLip = findLip(world, CHASM_SHOT_Z, CHASM_CENTER_X, -1);
+  const farLip = findLip(world, CHASM_SHOT_Z, CHASM_CENTER_X, 1);
+  const y = startLip.top;
+
+  for (let i = 1; i <= 6; i += 1) {
+    const x = startLip.x + i;
+    if (world.get(x, y, CHASM_SHOT_Z) === AIR) world.set(x, y, CHASM_SHOT_Z, GIRDER);
   }
-  game.run.mode = MODE_PLAY;
-  play(game, 0.5, {});
-  // Walk to the column above the shallowest gem and dig down to its row, then tunnel to it.
-  const b = game.player.body;
-  const gems = game.world.state.gems.slice().sort((p, q) => p[1] - q[1] || Math.abs(p[0] - b.x) - Math.abs(q[0] - b.x));
-  const [gx, gy] = gems[0];
-  const side = gx > b.x ? 1 : -1;
-  for (let i = 0; i < 400 && Math.floor(game.player.body.x + 0.35) !== gx - side * 3; i += 1) play(game, 0.05, { move: side, jump: true });
-  play(game, 0.6, {});
-  digDown(game, Math.max(0, gy - Math.floor(game.player.body.y + 1.7) + 1));
-  tunnel(game, side, 4);
-  if (game.world.get(gx, gy) === GEM) game.digAt(gx, gy);
-  // Build a short stair back up: dirt, then sand on it, which holds; sand placed over the gap would drop.
-  game.run.slot = 0;
-  const px = Math.floor(game.player.body.x + 0.35) - side;
-  const py = Math.floor(game.player.body.y);
-  game.placeAt(px, py);
-  game.run.slot = 1;
-  game.placeAt(px, py - 1);
-  play(game, 1.2, {});
-  game.run.time += 71;
-  game.run.message = `Gem ${game.run.gems} of 6`;
-  if (name === 'end') {
-    // Head for the nearest lava pool and dig down into it, as a greedy digger does: the run ends in the lava.
-    let lavaX = -1;
-    for (let x = 0; x < game.world.width; x += 1) if (game.world.get(x, game.world.height - 3) === LAVA && (lavaX < 0 || Math.abs(x - game.player.body.x) < Math.abs(lavaX - game.player.body.x))) lavaX = x;
-    const way = lavaX > game.player.body.x ? 1 : -1;
-    for (let i = 0; i < 60 && (lavaX + 0.5 - (game.player.body.x + 0.375)) * way > 0.5; i += 1) tunnel(game, way, 1);
-    for (let i = 0; i < 60 && game.run.mode === MODE_PLAY; i += 1) digDown(game, 1);
-    game.run.time += 40;
+
+  // A shorter, higher return on the far side, so the gap reads as a span waiting to be finished.
+  const farY = farLip.top;
+  for (let i = 1; i <= 2; i += 1) {
+    const x = farLip.x - i;
+    if (world.get(x, farY, CHASM_SHOT_Z) === AIR) world.set(x, farY, CHASM_SHOT_Z, GIRDER);
   }
-  return 0;
+  world.set(farLip.x - 2, farY + 1, CHASM_SHOT_Z, LANTERN);
+
+  return { startLipX: startLip.x, startLipY: startLip.top, farLipX: farLip.x, farLipY: farLip.top };
 }
 
+/** The fixed title-screen view: above the canyon, looking down its length toward the mountains. */
+export function frameTitleView(camera, world) {
+  const lip = findLip(world, CHASM_SHOT_Z, CHASM_CENTER_X, -1);
+  const from = { x: CHASM_CENTER_X, y: lip.top + 13, z: CHASM_SHOT_Z - 16 };
+  const to = { x: CHASM_CENTER_X + 2, y: lip.top - 14, z: CHASM_SHOT_Z + 34 };
+  aimCamera(camera, from, to);
+}
+
+/**
+ * Stage `name` and return what was staged. `title` shows the title overlay over the canyon view;
+ * `play` stands the player on the unbuilt span; `depth` looks along the canyon from its floor.
+ */
+export function stageShot(name, { world, player, hud, camera }) {
+  const bridge = buildBridgeStubs(world);
+
+  if (name === 'depth') {
+    // Down on the canyon floor, where a fall leaves you: the walls rise on both sides, the half-built
+    // span is a thin line far above, and heartstone crystals glow out of the rock.
+    const z = CHASM_SHOT_Z + 14;
+    const x = CHASM_CENTER_X;
+    const ground = world.topSolidY(x, z);
+    player.x = x + 0.5;
+    player.y = ground + 1;
+    player.z = z + 0.5;
+    player.vx = 0;
+    player.vy = 0;
+    player.vz = 0;
+    player.yaw = Math.PI;
+    player.pitch = 0.06;
+    player.onGround = true;
+    player.selectedSlot = 5;
+    hud.setSlot(5);
+    hud.setMode('playing');
+    camera.position.set(player.x, player.y + PLAYER_EYE_HEIGHT, player.z);
+    camera.rotation.set(player.pitch, player.yaw, 0);
+    return { name, bridge, floorY: ground };
+  }
+
+  if (name === 'play') {
+    // Stand out on the unfinished span itself: the steel underfoot, the drop on both sides, the far
+    // rim and its beacon ahead. Everything here is real world state, not a painted backdrop.
+    const standX = bridge.startLipX + 3.5;
+    player.x = standX;
+    player.y = bridge.startLipY + 1;
+    player.z = CHASM_SHOT_Z + 0.5;
+    player.vx = 0;
+    player.vy = 0;
+    player.vz = 0;
+    player.yaw = -1.74;
+    player.pitch = -0.27;
+    player.onGround = true;
+    player.selectedSlot = 3;
+    hud.setSlot(3);
+    hud.setMode('playing');
+    camera.position.set(player.x, player.y + PLAYER_EYE_HEIGHT, player.z);
+    camera.rotation.set(player.pitch, player.yaw, 0);
+    return { name, bridge, slotBlock: PLACEABLE_KINDS[player.selectedSlot] };
+  }
+
+  hud.setMode('title');
+  frameTitleView(camera, world);
+  return { name: 'title', bridge };
+}

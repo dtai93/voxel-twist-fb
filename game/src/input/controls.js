@@ -1,0 +1,168 @@
+// Player input: pointer lock on the canvas, mouse look accumulated as deltas the simulation applies
+// to the player's yaw and pitch, WASD/sprint/jump held state, left and right mouse for mine and
+// place, digits 1-6 and the wheel for the hotbar, R to return to spawn. No three.js and no world
+// access: the game loop pulls input each frame and hands it to the simulation.
+
+const MOUSE_SENSITIVITY = 0.0023;
+const LOOK_LIMIT = Math.PI / 2 - 0.02;
+
+const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+
+/**
+ * Wire DOM listeners once and expose a small state object the loop reads. `onSlot` is called when a
+ * hotbar index is chosen with a digit or the wheel.
+ */
+export function createControls(canvas, { onSlot = () => {}, onSlotStep = () => {}, onLockChange = () => {} } = {}) {
+  const held = new Set();
+  const lookDelta = { x: 0, y: 0 };
+  const mouse = { mine: false, place: false };
+  let pendingSlot = -1;
+  let respawnRequested = false;
+  let locked = false;
+
+  function setLocked(next) {
+    locked = next;
+    if (!locked) {
+      mouse.mine = false;
+      mouse.place = false;
+    }
+    onLockChange(locked);
+  }
+
+  function onKeyDown(event) {
+    if (event.repeat) {
+      if (MOVE_KEYS.has(event.code)) event.preventDefault();
+      return;
+    }
+    held.add(event.code);
+    if (MOVE_KEYS.has(event.code)) event.preventDefault();
+    if (event.code === 'KeyR') respawnRequested = true;
+    if (event.code.startsWith('Digit')) {
+      const index = Number.parseInt(event.code.slice(5), 10) - 1;
+      if (index >= 0 && index < 6) {
+        pendingSlot = index;
+        onSlot(index);
+      }
+    }
+  }
+
+  function onKeyUp(event) {
+    held.delete(event.code);
+  }
+
+  function onMouseMove(event) {
+    if (!locked) return;
+    lookDelta.x += event.movementX || 0;
+    lookDelta.y += event.movementY || 0;
+  }
+
+  function onMouseDown(event) {
+    if (!locked) return;
+    if (event.button === 0) mouse.mine = true;
+    if (event.button === 2) mouse.place = true;
+  }
+
+  function onMouseUp(event) {
+    if (event.button === 0) mouse.mine = false;
+    if (event.button === 2) mouse.place = false;
+  }
+
+  function onWheel(event) {
+    if (!locked) return;
+    event.preventDefault();
+    onSlotStep(event.deltaY > 0 ? 1 : -1);
+  }
+
+  function onPointerLockChange() {
+    setLocked(document.pointerLockElement === canvas);
+  }
+
+  function onContextMenu(event) {
+    event.preventDefault();
+  }
+
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('mousemove', onMouseMove);
+  window.addEventListener('mousedown', onMouseDown);
+  window.addEventListener('mouseup', onMouseUp);
+  window.addEventListener('blur', () => {
+    held.clear();
+    mouse.mine = false;
+    mouse.place = false;
+  });
+  document.addEventListener('pointerlockchange', onPointerLockChange);
+  canvas.addEventListener('wheel', onWheel, { passive: false });
+  canvas.addEventListener('contextmenu', onContextMenu);
+
+  /** Ask for pointer lock; browsers only honour this from a user gesture such as a click. */
+  function requestLock() {
+    if (locked) return;
+    const result = canvas.requestPointerLock?.();
+    if (result && typeof result.catch === 'function') result.catch(() => {});
+  }
+
+  function isDown(...codes) {
+    return codes.some((code) => held.has(code));
+  }
+
+  /** Walking and jumping state for one simulation step. */
+  function readMovement() {
+    const forward = (isDown('KeyW', 'ArrowUp') ? 1 : 0) - (isDown('KeyS', 'ArrowDown') ? 1 : 0);
+    const strafe = (isDown('KeyD', 'ArrowRight') ? 1 : 0) - (isDown('KeyA', 'ArrowLeft') ? 1 : 0);
+    return {
+      forward,
+      strafe,
+      jump: isDown('Space'),
+      sprint: isDown('ShiftLeft', 'ShiftRight'),
+    };
+  }
+
+  /** Mouse-look pixels since the last call, then clear them. */
+  function takeLook() {
+    const delta = { x: lookDelta.x, y: lookDelta.y };
+    lookDelta.x = 0;
+    lookDelta.y = 0;
+    return delta;
+  }
+
+  /** Apply a look delta to a yaw/pitch pair, clamped so the view never flips over. */
+  function applyLook(yaw, pitch, delta) {
+    const nextYaw = yaw - delta.x * MOUSE_SENSITIVITY;
+    const nextPitch = Math.max(-LOOK_LIMIT, Math.min(LOOK_LIMIT, pitch - delta.y * MOUSE_SENSITIVITY));
+    return { yaw: nextYaw, pitch: nextPitch };
+  }
+
+  function takeSlot() {
+    const slot = pendingSlot;
+    pendingSlot = -1;
+    return slot;
+  }
+
+  function takeRespawn() {
+    const requested = respawnRequested;
+    respawnRequested = false;
+    return requested;
+  }
+
+  return {
+    mouse,
+    readMovement,
+    takeLook,
+    applyLook,
+    takeSlot,
+    takeRespawn,
+    requestLock,
+    isLocked: () => locked,
+    dispose() {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('mouseup', onMouseUp);
+      document.removeEventListener('pointerlockchange', onPointerLockChange);
+      canvas.removeEventListener('wheel', onWheel);
+      canvas.removeEventListener('contextmenu', onContextMenu);
+    },
+  };
+}

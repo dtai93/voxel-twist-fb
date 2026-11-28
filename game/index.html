@@ -3,14 +3,168 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pocket Quarry</title>
+<title>LOADSTONE — a voxel sandbox where nothing floats</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #11141b; }
-  #game { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; touch-action: none; }
+  :root {
+    --ink: #f2ead8;
+    --dim: #b9b09c;
+    --amber: #f0b45a;
+    --night: #10151c;
+    --panel: rgba(14, 19, 26, 0.72);
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night); color: var(--ink); }
+  body {
+    font-family: ui-sans-serif, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+
+  #hud { position: fixed; inset: 0; pointer-events: none; user-select: none; }
+
+  .hud-brand {
+    position: absolute; top: 18px; left: 22px;
+    font-size: 13px; letter-spacing: 0.34em; text-transform: uppercase;
+    color: rgba(242, 234, 216, 0.82); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  }
+  .hud-twist {
+    position: absolute; top: 38px; left: 22px; max-width: 44ch;
+    font-size: 12px; line-height: 1.45; font-style: italic;
+    color: var(--amber); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+  }
+
+  .crosshair {
+    position: absolute; left: 50%; top: 50%; width: 22px; height: 22px;
+    margin: -11px 0 0 -11px; opacity: 0.9;
+  }
+  .crosshair::before, .crosshair::after {
+    content: ""; position: absolute; background: rgba(255, 255, 255, 0.85);
+    box-shadow: 0 0 2px rgba(0, 0, 0, 0.9);
+  }
+  .crosshair::before { left: 10px; top: 2px; width: 2px; height: 18px; }
+  .crosshair::after { left: 2px; top: 10px; width: 18px; height: 2px; }
+  .crosshair .crosshair-dot {
+    position: absolute; left: 9px; top: 9px; width: 4px; height: 4px;
+    border-radius: 50%; background: var(--amber); box-shadow: 0 0 4px rgba(240, 180, 90, 0.9);
+  }
+  .hud[data-mode="title"] .crosshair,
+  .hud[data-mode="title"] .hotbar,
+  .hud[data-mode="title"] .hint,
+  .hud[data-mode="title"] .hud-brand,
+  .hud[data-mode="title"] .hud-twist { display: none; }
+
+  .mining-meter {
+    position: absolute; left: 50%; top: calc(50% + 26px); width: 64px; height: 5px;
+    margin-left: -32px; border-radius: 3px; background: rgba(0, 0, 0, 0.5);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); overflow: hidden;
+  }
+  .mining-meter > span { display: block; height: 100%; width: 0%; background: var(--amber); }
+
+  .hotbar {
+    position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%);
+    display: flex; gap: 8px; padding: 8px; border-radius: 12px;
+    background: var(--panel); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  }
+  .slot {
+    position: relative; width: 66px; height: 62px; border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--ink); font: inherit; cursor: pointer; pointer-events: auto;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    padding: 6px 2px 5px; gap: 4px;
+  }
+  .slot:hover { background: rgba(255, 255, 255, 0.1); }
+  .slot[aria-selected="true"] {
+    border-color: var(--amber); background: rgba(240, 180, 90, 0.16);
+    box-shadow: 0 0 0 1px rgba(240, 180, 90, 0.45) inset;
+  }
+  .slot-swatch {
+    width: 30px; height: 26px; border-radius: 4px;
+    box-shadow: inset 0 -8px 0 rgba(0, 0, 0, 0.22), inset 0 0 0 1px rgba(0, 0, 0, 0.28);
+  }
+  .slot-name { font-size: 9.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+  .slot-key {
+    position: absolute; top: 3px; left: 6px; font-size: 9px; color: rgba(242, 234, 216, 0.5);
+  }
+
+  .hint {
+    position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%);
+    padding: 4px 12px; border-radius: 999px; background: rgba(10, 14, 20, 0.42);
+    font-size: 11px; letter-spacing: 0.04em; color: rgba(242, 234, 216, 0.78);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); white-space: nowrap;
+  }
+
+  .title-screen {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background:
+      radial-gradient(ellipse at 50% 44%, rgba(10, 14, 20, 0.06) 0%, rgba(9, 12, 17, 0.58) 66%, rgba(8, 10, 14, 0.82) 100%);
+    pointer-events: auto; cursor: pointer;
+  }
+  .title-screen[hidden] { display: none; }
+  .title-card {
+    text-align: center; padding: 30px 44px 34px; max-width: 620px;
+    background: radial-gradient(ellipse at 50% 45%, rgba(9, 12, 18, 0.55) 0%, rgba(9, 12, 18, 0.3) 62%, rgba(9, 12, 18, 0) 100%);
+  }
+  .title-kicker {
+    font-size: 11px; letter-spacing: 0.42em; text-transform: uppercase; color: rgba(242, 234, 216, 0.55);
+  }
+  .title-name {
+    margin: 10px 0 2px; font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(48px, 9vw, 92px); font-weight: 400; letter-spacing: 0.2em; text-indent: 0.2em;
+    color: var(--ink); text-shadow: 0 8px 30px rgba(0, 0, 0, 0.65);
+  }
+  .title-rule { width: 88px; height: 1px; margin: 14px auto 16px; background: rgba(240, 180, 90, 0.6); }
+  .title-twist {
+    margin: 0 auto; max-width: 40ch; font-family: Georgia, "Times New Roman", serif;
+    font-style: italic; font-size: 16px; line-height: 1.55; color: var(--amber);
+  }
+  .title-play {
+    margin: 26px auto 0; display: inline-block; padding: 11px 26px;
+    border: 1px solid rgba(240, 180, 90, 0.7); border-radius: 999px;
+    font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--ink);
+    background: rgba(240, 180, 90, 0.1);
+  }
+  .title-screen:hover .title-play { background: rgba(240, 180, 90, 0.22); }
+  .title-keys {
+    margin-top: 22px; font-size: 11px; line-height: 1.9; letter-spacing: 0.05em; color: rgba(242, 234, 216, 0.6);
+  }
+  .title-keys b { color: rgba(242, 234, 216, 0.9); font-weight: 600; }
+
+  .pause-note {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(8, 11, 15, 0.55); cursor: pointer; pointer-events: auto;
+  }
+  .pause-note[hidden] { display: none; }
+  .pause-card {
+    padding: 22px 30px; border-radius: 12px; background: var(--panel);
+    border: 1px solid rgba(255, 255, 255, 0.1); text-align: center;
+  }
+  .pause-card h2 { margin: 0 0 6px; font-size: 15px; letter-spacing: 0.24em; text-transform: uppercase; }
+  .pause-card p { margin: 0; font-size: 12px; color: var(--dim); }
+  .pause-card em { color: var(--amber); font-style: normal; }
+
+  .boot-error {
+    position: fixed; inset: auto 24px 24px 24px; padding: 14px 18px; z-index: 20;
+    background: #2a1416; border: 1px solid #a34b4b; border-radius: 8px;
+    font-size: 13px; color: #ffd9d9; white-space: pre-wrap;
+  }
+  .boot-error[hidden] { display: none; }
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Pocket Quarry: dig through the block ground, place blocks and bring up six gems"></canvas>
+<canvas id="view" aria-label="LOADSTONE, a first-person voxel sandbox: mine and place blocks across a chasm. Nothing floats: every block must hold its own weight."></canvas>
+<div id="hud"></div>
+<div id="boot-error" class="boot-error" hidden></div>
+<script>
+  window.addEventListener('error', function (event) {
+    var box = document.getElementById('boot-error');
+    if (!box) return;
+    box.hidden = false;
+    box.textContent = 'LOADSTONE could not start: ' + (event.message || 'unknown error');
+  });
+</script>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>
