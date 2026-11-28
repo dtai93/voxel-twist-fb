@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { AIR, GLASS, blockKind, isGlow, isOpaque } from '../sim/blocks.js';
 import { CHUNK_SIZE, chunkKey, WORLD_SIZE_Y } from '../sim/world.js';
 
-const ATLAS_COLUMNS = 4;
+const ATLAS_COLUMNS = 5;
 const TILE_PIXELS = 16;
 const ATLAS_PIXELS = ATLAS_COLUMNS * TILE_PIXELS;
 
@@ -18,7 +18,8 @@ const TILE_NAMES = [
   'grass_top', 'grass_side', 'dirt', 'stone',
   'timber_side', 'timber_top', 'bark', 'leaf',
   'girder', 'glass', 'lantern', 'ore',
-  'bedrock',
+  'bedrock', 'heartstone', 'forge', 'forge_top',
+  'flag', 'flag_top',
 ];
 
 const TILE_INDEX = new Map(TILE_NAMES.map((name, index) => [name, index]));
@@ -39,6 +40,12 @@ const TILE_COLORS = {
   ore: '#7d828c',
   ore_fleck: '#6fe0c6',
   bedrock: '#3a3d47',
+  heartstone: '#ff9a5c',
+  heartstone_core: '#ffe6b8',
+  forge: '#6c6157',
+  forge_coal: '#ff7a3c',
+  flag: '#f0b45a',
+  flag_cloth: '#c8743a',
 };
 
 /**
@@ -232,6 +239,60 @@ function paintTile(ctx, name, ox, oy) {
         setPixel(ctx, ox, oy, x, y + 1, shadeHex(TILE_COLORS.ore_fleck, 0.66));
         setPixel(ctx, ox, oy, x + 1, y - 1, shadeHex(TILE_COLORS.ore_fleck, 1.3));
       }
+      return;
+    }
+    case 'heartstone': {
+      // A faceted ember crystal: concentric bright rings around a white-hot core.
+      fillGrain(ctx, ox, oy, TILE_COLORS.heartstone, 0.16, salt);
+      for (let y = 0; y < TILE_PIXELS; y += 1) {
+        for (let x = 0; x < TILE_PIXELS; x += 1) {
+          const d = Math.hypot(x - 7.5, y - 7.5) / 7.5;
+          if (d > 1.02) setPixel(ctx, ox, oy, x, y, shadeHex('#7a3a22', 1));
+          else if (d < 0.34) setPixel(ctx, ox, oy, x, y, TILE_COLORS.heartstone_core);
+          else if (d < 0.72) setPixel(ctx, ox, oy, x, y, shadeHex(TILE_COLORS.heartstone, 1.18 + (pixelNoise(x, y, salt) - 0.5) * 0.18));
+        }
+      }
+      for (let i = 0; i < 5; i += 1) setPixel(ctx, ox, oy, 2 + i * 3, 2 + ((i * 5) % 11), shadeHex(TILE_COLORS.heartstone_core, 1));
+      return;
+    }
+    case 'forge': {
+      fillGrain(ctx, ox, oy, TILE_COLORS.forge, 0.24, salt);
+      for (let y = 4; y < 13; y += 1) {
+        for (let x = 3; x < 13; x += 1) setPixel(ctx, ox, oy, x, y, shadeHex('#2a2420', 1));
+      }
+      for (let i = 0; i < 7; i += 1) {
+        const x = 4 + Math.floor(pixelNoise(i, 2, salt) * 8);
+        const y = 6 + Math.floor(pixelNoise(i, 6, salt) * 6);
+        setPixel(ctx, ox, oy, x, y, TILE_COLORS.forge_coal);
+        setPixel(ctx, ox, oy, x, y + 1, shadeHex(TILE_COLORS.forge_coal, 0.7));
+      }
+      return;
+    }
+    case 'forge_top': {
+      fillGrain(ctx, ox, oy, TILE_COLORS.forge, 0.2, salt);
+      for (let y = 5; y < 12; y += 1) {
+        for (let x = 5; x < 12; x += 1) setPixel(ctx, ox, oy, x, y, shadeHex(TILE_COLORS.forge_coal, 0.9 + (pixelNoise(x, y, salt) - 0.5) * 0.4));
+      }
+      for (let i = 0; i < 4; i += 1) setPixel(ctx, ox, oy, 6 + i * 2, 8, TILE_COLORS.heartstone_core);
+      return;
+    }
+    case 'flag': {
+      fillGrain(ctx, ox, oy, '#40382c', 0.2, salt);
+      for (let x = 6; x <= 8; x += 1) {
+        for (let y = 0; y < TILE_PIXELS; y += 1) setPixel(ctx, ox, oy, x, y, shadeHex('#8f7a58', 1));
+      }
+      for (let y = 1; y < 10; y += 1) {
+        for (let x = 9; x < 15; x += 1) setPixel(ctx, ox, oy, x, y, shadeHex(TILE_COLORS.flag_cloth, 1 + (pixelNoise(x, y, salt) - 0.5) * 0.2));
+      }
+      for (let i = 0; i < 4; i += 1) setPixel(ctx, ox, oy, 11 + (i % 2), 3 + i, shadeHex(TILE_COLORS.flag, 1));
+      return;
+    }
+    case 'flag_top': {
+      fillGrain(ctx, ox, oy, '#40382c', 0.2, salt);
+      for (let y = 2; y < 14; y += 1) {
+        for (let x = 7; x < 9; x += 1) setPixel(ctx, ox, oy, x, y, shadeHex('#8f7a58', 1));
+      }
+      for (let x = 8; x < 15; x += 1) setPixel(ctx, ox, oy, x, 3, shadeHex(TILE_COLORS.flag, 1));
       return;
     }
     case 'bedrock':

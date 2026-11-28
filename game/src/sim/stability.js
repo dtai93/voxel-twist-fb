@@ -10,7 +10,7 @@
 // from the cells an edit touched, never the whole world), and predictStability (the ghost preview).
 // No three.js, no DOM: this runs in Node under `node --test`.
 
-import { AIR, BARK, BEDROCK, DIRT, GIRDER, GLASS, GRASS, LANTERN, LEAF, ORE, STONE, TIMBER } from './blocks.js';
+import { AIR, BARK, BEDROCK, DIRT, FLAG, FORGE, GIRDER, GLASS, GRASS, HEARTSTONE, LANTERN, LEAF, ORE, STONE, TIMBER } from './blocks.js';
 
 /** The top of the scale: an anchored cell carries the full load of the world. */
 export const STABILITY_MAX = 100;
@@ -39,6 +39,10 @@ export const SUPPORT_DECAY = {
   [BEDROCK]: { below: 0, side: 0, above: 0 },
   [LEAF]: { below: 8, side: 12, above: 26 },
   [BARK]: { below: 2, side: 10, above: 22 },
+  // A heartstone is a find, not a building material: it sits on the rock it was found on.
+  [HEARTSTONE]: { below: 2, side: 30, above: 60 },
+  [FORGE]: { below: 2, side: 26, above: 50 },
+  [FLAG]: { below: 3, side: 34, above: 46 },
 };
 
 const FALLBACK_DECAY = { below: 22, side: 34, above: 55 };

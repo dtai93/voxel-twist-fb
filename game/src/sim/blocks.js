@@ -14,6 +14,10 @@ export const ORE = 8;
 export const BEDROCK = 9;
 export const LEAF = 10;
 export const BARK = 11;
+/** The run's collectables and furniture: not ordinary building stock. */
+export const HEARTSTONE = 12;
+export const FORGE = 13;
+export const FLAG = 14;
 
 /**
  * One entry per kind, indexed by id. `hardness` is seconds of mining, `mass` kilograms per block,
@@ -33,10 +37,21 @@ export const BLOCK_KINDS = [
   { id: BEDROCK, key: 'bedrock', name: 'Understone', color: '#3a3d47', hardness: Infinity, mass: Infinity, span: Infinity, solid: true, opaque: true, glow: false, tiles: { top: 'bedrock', side: 'bedrock', bottom: 'bedrock' } },
   { id: LEAF, key: 'leaf', name: 'Canopy', color: '#4f7d3d', hardness: 0.15, mass: 60, span: 0, solid: true, opaque: true, glow: false, tiles: { top: 'leaf', side: 'leaf', bottom: 'leaf' } },
   { id: BARK, key: 'bark', name: 'Bark', color: '#5a4531', hardness: 0.8, mass: 450, span: 3, solid: true, opaque: true, glow: false, tiles: { top: 'bark', side: 'bark', bottom: 'bark' } },
+  { id: HEARTSTONE, key: 'heartstone', name: 'Heartstone', color: '#ff9a5c', hardness: Infinity, mass: 300, span: 2, solid: true, opaque: true, glow: true, tiles: { top: 'heartstone', side: 'heartstone', bottom: 'heartstone' } },
+  { id: FORGE, key: 'forge', name: 'Forge', color: '#8a5a3a', hardness: 2.4, mass: 3600, span: 2, solid: true, opaque: true, glow: false, tiles: { top: 'forge_top', side: 'forge', bottom: 'forge' } },
+  { id: FLAG, key: 'flag', name: 'Wayflag', color: '#f0b45a', hardness: 0.4, mass: 220, span: 2, solid: true, opaque: true, glow: true, tiles: { top: 'flag_top', side: 'flag', bottom: 'flag' } },
 ];
 
-/** The kinds a player can put back down, in hotbar order. */
-export const PLACEABLE_KINDS = [STONE, DIRT, TIMBER, GIRDER, GLASS, LANTERN];
+/**
+ * The kinds a player can put back down, in hotbar order. Five is the whole palette: the point of the
+ * run is load, not a hundred recipes. Flags are the respawn checkpoints.
+ */
+export const PLACEABLE_KINDS = [STONE, TIMBER, GIRDER, FLAG, LANTERN];
+
+/** The kind that turns mined ember ore into girders when the player stands at it. */
+export const FORGE_KIND = FORGE;
+/** Iron is a resource, not a block: never written into the grid. */
+export const IRON = 'iron';
 
 /** The definition of a block id (clamped to air for anything unknown). */
 export function blockKind(id) {
