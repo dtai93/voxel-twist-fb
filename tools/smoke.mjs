@@ -160,13 +160,14 @@ async function main() {
     await sleep(500);
     const lensOn = JSON.parse(await page.evaluate('JSON.stringify({ on: window.__loadstone.lens.isEnabled(), faces: window.__loadstone.lens.faceCount, legend: document.getElementById("hud").dataset.lens })'));
     check('T turns the load lens on', lensOn.on === true && lensOn.legend === 'on', `${lensOn.faces} tinted faces`);
-    const lensMs = await page.evaluate(`(() => {
+    const lensFrameMs = await page.evaluate(`(() => {
       const g = window.__loadstone;
+      g.lens.invalidateAll();
       const started = performance.now();
-      g.lens.rebuild(g.camera.position);
+      g.lens.update(1 / 60, g.camera);
       return performance.now() - started;
     })()`);
-    check('the lens rebuild stays interactive', lensMs < 60, `${lensMs.toFixed(1)} ms for the tint near the camera`);
+    check('lens work is budgeted per frame', lensFrameMs < 20, `${lensFrameMs.toFixed(1)} ms of tint work in one frame`);
     await page.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT', bubbles: true })), true`);
     await sleep(300);
     check('T again turns the lens off', (await page.evaluate('window.__loadstone.lens.isEnabled()')) === false);

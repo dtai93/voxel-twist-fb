@@ -222,7 +222,7 @@ function updateInteraction(dt) {
     if (miningProgress >= hardness) {
       world.set(hit.x, hit.y, hit.z, AIR);
       collapse.notifyEdit(hit.x, hit.y, hit.z);
-      lens.invalidate();
+      lens.invalidateCell(hit.x, hit.y, hit.z);
       effects.burst(hit.x, hit.y, hit.z, hit.block, 6);
       miningKey = null;
       miningProgress = 0;
@@ -244,7 +244,7 @@ function updateInteraction(dt) {
     if (open && !blockOverlapsPlayer(player, px, py, pz)) {
       world.set(px, py, pz, block);
       collapse.notifyEdit(px, py, pz);
-      lens.invalidate();
+      lens.invalidateCell(px, py, pz);
       placeCooldown = PLACE_COOLDOWN;
     } else {
       placeCooldown = 0.12;
@@ -273,14 +273,14 @@ function stepSimulation(dt) {
   hud.setTremor(tremorBanner(tremor));
   if (tremor.started || tremor.ended) {
     const unsupported = collapse.refreshAll({ scale: tremor.scale });
-    lens.invalidate();
+    lens.invalidateAll();
     effects.addShake(tremor.started ? 0.9 : 0.25);
     effects.triggerRumble(tremor.started ? 1 : 0.35);
     if (unsupported > 0) effects.addShake(Math.min(0.4, unsupported * 0.01));
   }
   const removed = collapse.update(dt, player);
   if (removed > 0) {
-    lens.invalidate();
+    lens.invalidateAll();
     effects.addShake(Math.min(0.5, removed * 0.012));
   }
   syncLens(controls.isPeeking());

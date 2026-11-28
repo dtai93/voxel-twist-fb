@@ -112,6 +112,8 @@ function stageLensShot({ world, player, hud, camera, lens, field }) {
   );
 
   lens.setEnabled(true, camera);
+  // A screenshot has one frame to show the whole lens, so fill it in now rather than over frames.
+  lens.rebuild(camera.position);
   lens.setGhost(ghostCell, ghostValue);
   lens.update(0, camera);
   hud.setMode('playing');
@@ -203,6 +205,7 @@ export function stageShot(name, context) {
     hud.setMode('playing');
     hud.setLensActive(false);
     hud.setHealth(100);
+    hud.setStability(null);
     return { name, bridge, floorY: ground };
   }
 
@@ -215,6 +218,7 @@ export function stageShot(name, context) {
     hud.setMode('playing');
     hud.setLensActive(false);
     hud.setHealth(100);
+    hud.setStability(null);
     return { name, bridge, slotBlock: PLACEABLE_KINDS[player.selectedSlot] };
   }
 

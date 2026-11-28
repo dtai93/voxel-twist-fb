@@ -144,7 +144,10 @@ export function createHud(root) {
   }
 
   function setMiningProgress(progress) {
-    miningFill.style.width = `${Math.round(Math.max(0, Math.min(1, progress)) * 100)}%`;
+    const clamped = Math.max(0, Math.min(1, progress));
+    miningFill.style.width = `${Math.round(clamped * 100)}%`;
+    // An empty meter is just a stray line under the crosshair; only show it while digging.
+    mining.style.opacity = clamped > 0 ? '1' : '0';
   }
 
   /** Show the aimed block's stability, or hide the readout when nothing is under the crosshair. */
