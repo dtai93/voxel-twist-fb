@@ -1,14 +1,16 @@
-// The scenes behind ?shot=. Each starts from the seeded world, applies a fixed set of edits and a
-// fixed camera, and returns what it staged, so a screenshot is identical every run. `title`, `play`
-// and `depth` show the S1 foundation; `lens` shows a half-built girder span with the load lens on and
-// one weak timber segment glowing red; `collapse` stages a timber derrick, trips a tremor and runs
-// the real collapse system for two thirds of a second, leaving real debris in the air. This is
-// staging only: it drives the real world, the real rule and the real camera.
+// The scenes behind ?shot=. Each starts from the seeded valley, applies a fixed set of edits and a
+// fixed camera, and returns what it staged, so a screenshot is identical on every run. They are not
+// paintings: `title` puts the title screen over a fixed frame of the same fly-over the menu uses,
+// `play` stands the player on a half-built span with the load lens on and a real expedition HUD,
+// `collapse` runs the real collapse system under a tremor, and `gameover` / `victory` fill the real
+// end screens from a real run state. Staging only.
 
 import { AIR, GIRDER, LANTERN, PLACEABLE_KINDS, STONE, TIMBER } from './sim/blocks.js';
 import { CHASM_CENTER_X, PLATEAU_HEIGHT } from './sim/worldgen.js';
 import { PLAYER_EYE_HEIGHT } from './sim/player.js';
 import { computeAllStability, predictStability, stabilityAt } from './sim/stability.js';
+import { objectiveText, score, scoreBreakdown } from './sim/run.js';
+import { bearingToTarget } from './ui/compass.js';
 
 const CHASM_SHOT_Z = 48;
 const TREMOR_SHOT_SCALE = 2.4;
@@ -48,7 +50,6 @@ function buildBridgeStubs(world) {
     if (world.get(x, y, CHASM_SHOT_Z) === AIR) world.set(x, y, CHASM_SHOT_Z, GIRDER);
   }
 
-  // A shorter, higher return on the far side, so the gap reads as a span waiting to be finished.
   const farY = farLip.top;
   for (let i = 1; i <= 2; i += 1) {
     const x = farLip.x - i;
@@ -59,11 +60,19 @@ function buildBridgeStubs(world) {
   return { startLipX: startLip.x, startLipY: startLip.top, farLipX: farLip.x, farLipY: farLip.top };
 }
 
-/** The fixed title-screen view: above the canyon, looking down its length toward the mountains. */
-export function frameTitleView(camera, world) {
+/**
+ * The title screen's camera: a slow orbit over the gorge, looking down the canyon toward the far
+ * beacon. Called with `time = 0` by the shot and with a growing clock by the live menu.
+ */
+export function frameTitleView(camera, world, time = 0) {
   const lip = findLip(world, CHASM_SHOT_Z, CHASM_CENTER_X, -1);
-  const from = { x: CHASM_CENTER_X, y: lip.top + 13, z: CHASM_SHOT_Z - 16 };
-  const to = { x: CHASM_CENTER_X + 2, y: lip.top - 14, z: CHASM_SHOT_Z + 34 };
+  const sway = Math.sin(time * 0.22) * 0.9;
+  const from = {
+    x: CHASM_CENTER_X - 21 + sway,
+    y: lip.top + 19 + Math.sin(time * 0.3) * 1.2,
+    z: CHASM_SHOT_Z - 24,
+  };
+  const to = { x: CHASM_CENTER_X + 18, y: lip.top - 2, z: CHASM_SHOT_Z + 6 };
   aimCamera(camera, from, to);
 }
 
@@ -83,54 +92,114 @@ function placePlayer(player, camera, x, y, z, yaw, pitch, slot) {
   camera.rotation.set(pitch, yaw, 0);
 }
 
+/** Point the HUD compass at a target the same way the loop does. */
+function aimCompass(hud, player, target) {
+  hud.compass.setTarget({
+    label: target.label,
+    kind: target.kind ?? 'heartstone',
+    distance: Math.hypot(target.x - player.x, target.y - player.y, target.z - player.z),
+    angle: bearingToTarget(player, target),
+  });
+}
+
+/** Fill the in-game HUD from a partial run state, so every scene shows the same furniture. */
+function dressHud(hud, run, inventory, quest) {
+  hud.setMode('playing');
+  hud.setHearts(run.hearts);
+  hud.setScore(score(run));
+  hud.setFinds(run.delivered, run.carried);
+  hud.setObjective(objectiveText(run));
+  hud.setInventory(inventory.rows());
+  hud.setTipsVisible(run.elapsed < 60);
+}
+
+/** The title scene: the real menu card over the real fly-over. */
+function stageTitleShot({ world, player, camera, hud, screens, run, beaconDisplay }) {
+  screens.setScreen('title');
+  hud.setMode('title');
+  beaconDisplay.setDelivered(0);
+  frameTitleView(camera, world, 0);
+  player.x = Math.round(world.width / 2);
+  player.z = CHASM_SHOT_Z;
+  return { name: 'title', twist: 'title screen over the valley fly-over' };
+}
+
 /**
- * The load-lens scene: a girder walkway reaching out over the gorge, one weak timber segment past
- * the end of the girders (red, unsupported), and the ghost of a block above it reading "will fall".
+ * The play scene: the player stands out on the unfinished span, lens on, with a weak timber end
+ * painted red, the compass pointing at the ruined tower, two finds delivered and the beacon rings
+ * glowing across the gap. All real state: the lens reads the real load field.
  */
-function stageLensShot({ world, player, hud, camera, lens, field }) {
-  const lip = findLip(world, CHASM_SHOT_Z, CHASM_CENTER_X, -1);
-  const deck = lip.top;
-  for (let i = 1; i <= 9; i += 1) world.set(lip.x + i, deck, CHASM_SHOT_Z, GIRDER);
-  // A lantern post two girders in, so the walkway reads as a built thing rather than a strip.
-  world.set(lip.x + 3, deck + 1, CHASM_SHOT_Z, TIMBER);
-  world.set(lip.x + 3, deck + 2, CHASM_SHOT_Z, LANTERN);
-  // The weak segment: timber cannot cantilever as far as a girder, and the rule shows it.
-  world.set(lip.x + 10, deck, CHASM_SHOT_Z, TIMBER);
+function stagePlayShot(context) {
+  const { world, player, hud, camera, screens, info, lens, field, run, inventory, quest, beaconDisplay } = context;
+  const bridge = buildBridgeStubs(world);
+  const deck = bridge.startLipY;
+
+  // A girder walkway reaching out over the gorge, a weak timber segment past its end.
+  for (let i = 1; i <= 8; i += 1) world.set(bridge.startLipX + i, deck, CHASM_SHOT_Z, GIRDER);
+  world.set(bridge.startLipX + 3, deck + 1, CHASM_SHOT_Z, TIMBER);
+  world.set(bridge.startLipX + 3, deck + 2, CHASM_SHOT_Z, LANTERN);
+  world.set(bridge.startLipX + 9, deck, CHASM_SHOT_Z, TIMBER);
 
   computeAllStability(field, { scale: 1 });
-  const weakValue = stabilityAt(field, lip.x + 10, deck, CHASM_SHOT_Z);
-  const ghostCell = { x: lip.x + 10, y: deck + 1, z: CHASM_SHOT_Z };
+  const weakValue = stabilityAt(field, bridge.startLipX + 9, deck, CHASM_SHOT_Z);
+  const ghostCell = { x: bridge.startLipX + 9, y: deck + 1, z: CHASM_SHOT_Z };
   const ghostValue = predictStability(field, ghostCell.x, ghostCell.y, ghostCell.z, GIRDER);
 
-  // Side-on from over the gorge: the span crosses the frame, the drop is under it, and the weak
-  // segment sits at the far end where the red tint and the ghost label both read.
-  placePlayer(player, camera, lip.x + 2.5, lip.top + 1, CHASM_SHOT_Z + 0.5, -Math.PI / 2, -0.1, 3);
+  placePlayer(player, camera, bridge.startLipX + 2.5, deck + 1, CHASM_SHOT_Z + 0.5, -1.62, -0.18, 2);
+  // A side-on view over the gorge: the span crosses the frame and the weak timber end sits where
+  // the red tint and its verdict label both read.
   aimCamera(
     camera,
-    { x: lip.x + 3.5, y: lip.top + 3.4, z: CHASM_SHOT_Z - 7 },
-    { x: lip.x + 5.5, y: lip.top + 0.2, z: CHASM_SHOT_Z },
+    { x: bridge.startLipX + 3.5, y: deck + 3.6, z: CHASM_SHOT_Z - 7 },
+    { x: bridge.startLipX + 5.5, y: deck + 0.2, z: CHASM_SHOT_Z },
   );
+  hud.setSlot(2);
+
+  run.hearts = 2;
+  run.lostHearts = 1;
+  run.delivered = 2;
+  run.collected = 2;
+  run.carried = 1;
+  run.elapsed = 128;
+  run.blocksPlaced = 46;
+  run.longestSpan = 7;
+  inventory.add(GIRDER, 7);
+  inventory.add(STONE, 11);
+  inventory.add(TIMBER, 5);
+  inventory.add('iron', 2);
+
+  dressHud(hud, run, inventory, quest);
+  hud.setTremor({ text: 'Next tremor in 26s', tone: 'calm' });
+  hud.setStability(weakValue);
+  hud.setPrompt(null);
+  beaconDisplay.setDelivered(run.delivered);
+
+  const site = quest.sites.find((entry) => !entry.collected) ?? { label: 'The Beacon', x: info.beacon.x, y: info.beacon.y, z: info.beacon.z, kind: 'beacon' };
+  aimCompass(hud, player, { ...site, label: site.kind === 'beacon' ? 'The Beacon' : site.label, kind: site.kind });
 
   lens.setEnabled(true, camera);
-  // A screenshot has one frame to show the whole lens, so fill it in now rather than over frames.
-  lens.rebuild(camera.position);
   lens.setGhost(ghostCell, ghostValue);
+  lens.rebuild(camera.position);
   lens.update(0, camera);
-  hud.setMode('playing');
   hud.setLensActive(true);
-  hud.setStability(weakValue);
-  hud.setTremor({ text: 'Next tremor in 34s', tone: 'calm' });
-  hud.setHealth(100);
+  screens.setScreen(null);
 
-  return { name: 'lens', deck, weakValue, ghostValue, lensFaces: lens.faceCount };
+  return {
+    name: 'play',
+    bridge,
+    weakValue,
+    ghostValue,
+    lensFaces: lens.faceCount,
+    objective: objectiveText(run),
+  };
 }
 
 /**
  * The collapse scene: a timber derrick on the lip with a girder arm out over the gap and stone
  * counterweights on the tip. A tremor multiplies the decay, the arm gives way, and the collapse
- * system is run for 40 fixed steps so the shot catches real debris and dust in the air.
+ * system is run for ten fixed steps so the shot catches real debris and dust in the air.
  */
-function stageCollapseShot({ world, player, hud, camera, info, lens, field, collapse, effects }) {
+function stageCollapseShot({ world, player, hud, camera, screens, info, lens, field, collapse, effects, run, inventory, quest, beaconDisplay }) {
   const lip = findLip(world, CHASM_SHOT_Z, CHASM_CENTER_X, -1);
   const base = lip.top;
   const towerX = lip.x - 2;
@@ -140,14 +209,12 @@ function stageCollapseShot({ world, player, hud, camera, info, lens, field, coll
   for (const [dx, dy] of [[6, 8], [7, 8], [8, 8], [8, 9]]) {
     world.set(towerX + dx, base + dy, CHASM_SHOT_Z, STONE);
   }
-  // A second, shorter post gives the failure a silhouette to fall past.
   for (let height = 1; height <= 4; height += 1) world.set(towerX + 2, base + height, CHASM_SHOT_Z + 2, TIMBER);
 
   lens.setEnabled(false, camera);
   hud.setLensActive(false);
   collapse.reset();
   const queued = collapse.refreshAll({ scale: TREMOR_SHOT_SCALE });
-  // Ten steps (~0.17 s): the arm has just let go, so the derrick still reads as a derrick.
   for (let step = 0; step < 10; step += 1) collapse.update(1 / 60, player);
   for (let step = 0; step < 4; step += 1) effects.update(1 / 60, collapse.debris);
 
@@ -165,10 +232,21 @@ function stageCollapseShot({ world, player, hud, camera, info, lens, field, coll
     { x: lip.x + 2, y: base + 3.5, z: CHASM_SHOT_Z },
   );
 
-  hud.setMode('playing');
+  run.hearts = 1;
+  run.lostHearts = 2;
+  run.delivered = 1;
+  run.collected = 2;
+  run.carried = 1;
+  run.elapsed = 186;
+  run.blocksPlaced = 72;
+  run.longestSpan = 9;
+  dressHud(hud, run, inventory, quest);
   hud.setTremor({ text: 'TREMOR — hold on', tone: 'active' });
-  hud.setHealth(72);
   hud.setStability(null);
+  hud.setPrompt('E — take the heartstone');
+  beaconDisplay.setDelivered(run.delivered);
+  hud.compass.setTarget(null);
+  screens.setScreen(null);
 
   return {
     name: 'collapse',
@@ -179,50 +257,92 @@ function stageCollapseShot({ world, player, hud, camera, info, lens, field, coll
   };
 }
 
+/** The game-over scene: a real lost run, with the reason, the score and the best score. */
+function stageGameOverShot({ world, player, hud, camera, screens, run, inventory, quest, info, beaconDisplay }) {
+  const lip = findLip(world, CHASM_SHOT_Z, CHASM_CENTER_X, -1);
+  buildBridgeStubs(world);
+
+  run.status = 'lost';
+  run.hearts = 0;
+  run.lostHearts = 3;
+  run.delivered = 2;
+  run.collected = 2;
+  run.carried = 0;
+  run.elapsed = 214.4;
+  run.blocksPlaced = 63;
+  run.longestSpan = 9;
+  run.endReason = 'Crushed by your own bridge';
+  run.lastDeath = run.endReason;
+  const final = Math.max(0, score(run));
+
+  placePlayer(player, camera, lip.x - 6, lip.top + 1, CHASM_SHOT_Z + 7, -2.1, -0.12, 2);
+  aimCamera(
+    camera,
+    { x: lip.x - 5, y: lip.top + 9, z: CHASM_SHOT_Z + 13 },
+    { x: lip.x + 3, y: lip.top - 2, z: CHASM_SHOT_Z - 2 },
+  );
+
+  hud.setMode('lost');
+  hud.setPrompt(null);
+  beaconDisplay.setDelivered(run.delivered);
+  screens.setGameOver({
+    reason: run.endReason,
+    score: final,
+    best: Math.max(final + 210, 1640),
+    delivered: run.delivered,
+    seconds: Math.round(run.elapsed),
+    collected: run.collected,
+  });
+  screens.setScreen('gameover');
+
+  return { name: 'gameover', reason: run.endReason, score: final };
+}
+
+/** The victory scene: five rings lit, the real breakdown card over the far plateau. */
+function stageVictoryShot({ world, player, hud, camera, screens, run, inventory, quest, info, beaconDisplay }) {
+  run.status = 'won';
+  run.hearts = 2;
+  run.lostHearts = 1;
+  run.delivered = 5;
+  run.collected = 5;
+  run.carried = 0;
+  run.elapsed = 402.6;
+  run.blocksPlaced = 148;
+  run.longestSpan = 13;
+  run.endReason = 'The beacon burns';
+  const breakdown = scoreBreakdown(run);
+
+  const beacon = info.beacon;
+  placePlayer(player, camera, beacon.x - 6.5, beacon.y + 1, beacon.z + 8.5, -2.5, 0.12, 4);
+  aimCamera(
+    camera,
+    { x: beacon.x - 9, y: beacon.y + 9, z: beacon.z + 12 },
+    { x: beacon.x, y: beacon.y + 5, z: beacon.z },
+  );
+
+  hud.setMode('won');
+  hud.setPrompt(null);
+  beaconDisplay.setDelivered(5);
+  screens.setVictory({ breakdown, best: Math.max(breakdown.total + 120, 3180), seconds: breakdown.seconds });
+  screens.setScreen('victory');
+
+  return { name: 'victory', score: breakdown.total, delivered: run.delivered, longestSpan: run.longestSpan };
+}
+
 /**
- * Stage `name` and return what was staged. `title` shows the title overlay over the canyon view;
- * `play` stands the player on the unbuilt span; `depth` looks along the canyon from its floor;
- * `lens` and `collapse` are the twist scenes above.
+ * Stage `name` and return what was staged. The fallback is the title scene, so an unknown name still
+ * produces a valid screenshot instead of a blank page.
  */
 export function stageShot(name, context) {
-  const { world, player, hud, camera, lens, field, collapse, effects, info } = context;
-
-  if (name === 'lens') return stageLensShot(context);
-  if (name === 'collapse') return stageCollapseShot(context);
-
-  const bridge = buildBridgeStubs(world);
+  const { world, hud, camera, field, lens } = context;
   if (field) computeAllStability(field, { scale: 1 });
   if (lens) lens.setEnabled(false, camera);
 
-  if (name === 'depth') {
-    // Down on the canyon floor, where a fall leaves you: the walls rise on both sides, the half-built
-    // span is a thin line far above, and heartstone crystals glow out of the rock.
-    const z = CHASM_SHOT_Z + 14;
-    const x = CHASM_CENTER_X;
-    const ground = world.topSolidY(x, z);
-    placePlayer(player, camera, x + 0.5, ground + 1, z + 0.5, Math.PI, 0.06, 5);
-    hud.setSlot(5);
-    hud.setMode('playing');
-    hud.setLensActive(false);
-    hud.setHealth(100);
-    hud.setStability(null);
-    return { name, bridge, floorY: ground };
-  }
-
-  if (name === 'play') {
-    // Stand out on the unfinished span itself: the steel underfoot, the drop on both sides, the far
-    // rim and its beacon ahead. Everything here is real world state, not a painted backdrop.
-    const standX = bridge.startLipX + 3.5;
-    placePlayer(player, camera, standX, bridge.startLipY + 1, CHASM_SHOT_Z + 0.5, -1.74, -0.27, 3);
-    hud.setSlot(3);
-    hud.setMode('playing');
-    hud.setLensActive(false);
-    hud.setHealth(100);
-    hud.setStability(null);
-    return { name, bridge, slotBlock: PLACEABLE_KINDS[player.selectedSlot] };
-  }
-
+  if (name === 'play') return stagePlayShot(context);
+  if (name === 'collapse') return stageCollapseShot(context);
+  if (name === 'gameover') return stageGameOverShot(context);
+  if (name === 'victory') return stageVictoryShot(context);
+  if (name === 'title') return stageTitleShot(context);
   hud.setMode('title');
-  frameTitleView(camera, world);
-  return { name: 'title', bridge };
+  return stageTitleShot(context);
 }

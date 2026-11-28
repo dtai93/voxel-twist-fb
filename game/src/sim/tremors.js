@@ -28,6 +28,9 @@ export function createTremorSchedule({
   let index = 0;
   let started = false;
   let ended = false;
+  // Every heartstone handed to the beacon makes the valley harder: the peak load multiplier climbs
+  // and the quiet between tremors gets shorter. Fresh runs start at pressure 0.
+  let pressure = 0;
 
   function begin() {
     active = true;
@@ -39,7 +42,8 @@ export function createTremorSchedule({
   function finish() {
     active = false;
     ended = true;
-    nextStart = elapsed + Math.max(minInterval, baseInterval - intervalStep * index);
+    const quiet = Math.max(8, minInterval - pressure * 1.5);
+    nextStart = elapsed + Math.max(quiet, baseInterval - intervalStep * index - pressure * 2);
   }
 
   function update(dt) {
@@ -62,13 +66,20 @@ export function createTremorSchedule({
       active,
       index,
       elapsed,
-      scale: active ? peakScale : 1,
+      scale: active ? peakScale + pressure * 0.08 : 1,
+      pressure,
       untilStart,
       untilEnd,
       warning: !active && untilStart <= warning,
       started,
       ended,
     };
+  }
+
+  /** Set how many heartstones the beacon has taken: stronger peak load, less quiet between tremors. */
+  function setPressure(level) {
+    pressure = Math.max(0, Math.min(5, Math.trunc(level) || 0));
+    return state();
   }
 
   /** Start a tremor immediately: used by the collapse shot and the tests. */
@@ -84,7 +95,17 @@ export function createTremorSchedule({
     return state();
   }
 
-  return { update, state, force, calm, get active() { return active; }, get nextStart() { return nextStart; }, get elapsed() { return elapsed; } };
+  return {
+    update,
+    state,
+    force,
+    calm,
+    setPressure,
+    get active() { return active; },
+    get nextStart() { return nextStart; },
+    get elapsed() { return elapsed; },
+    get pressure() { return pressure; },
+  };
 }
 
 /** A short, human countdown string for the banner: "TREMOR IN 7s", "TREMOR — hold on". */

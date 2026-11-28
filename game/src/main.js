@@ -1,13 +1,16 @@
-// LOADSTONE's boot and its one loop. It builds a seeded world, meshes it, puts a player on the start
-// plateau, and then every frame reads input, advances the simulation in fixed 1/60 s steps, rebuilds
-// only the chunk meshes a block edit dirtied, and paints. Title, playing and paused are the three
-// screens; ?shot=title|play stages a deterministic scene and sets window.__shotReady after two
-// painted frames so tools/shoot.mjs can capture it.
+// LOADSTONE's boot and its one loop. It builds a seeded valley, solves the load field, puts down the
+// five heartstone finds, the forge and the beacon, and then runs a single expedition: three hearts,
+// finite blocks, a compass to the next find, and a beacon that only stays lit if the player can carry
+// five stones across a chasm that will not hold up a careless bridge.
+//
+// Screens: title (a slow fly-over of the real world), playing, paused (Esc), game over and victory.
+// R rebuilds the expedition from the same valley on any screen. ?shot=... stages a deterministic
+// scene for tools/shoot.mjs, which captures it once window.__shotReady is set.
 
 import * as THREE from 'three';
-import { AIR, PLACEABLE_KINDS, blockKind, isMineable } from './sim/blocks.js';
+import { AIR, FLAG, ORE, PLACEABLE_KINDS, blockKind, isMineable } from './sim/blocks.js';
 import { createWorld } from './sim/world.js';
-import { generateWorld } from './sim/worldgen.js';
+import { CHASM_CENTER_X, generateWorld } from './sim/worldgen.js';
 import { raycastVoxel } from './sim/raycast.js';
 import {
   blockOverlapsPlayer,
@@ -20,11 +23,40 @@ import {
 import { computeAllStability, createStabilityField, predictStability, pruneUnsupported, stabilityAt } from './sim/stability.js';
 import { createCollapseSystem } from './sim/collapse.js';
 import { createTremorSchedule, tremorBanner } from './sim/tremors.js';
+import { createInventory } from './sim/inventory.js';
+import {
+  atBeacon,
+  atForge,
+  collectHeartstone,
+  heartstoneInReach,
+  nextObjective,
+  placeHeartstones,
+} from './sim/heartstones.js';
+import {
+  DEATH_REASONS,
+  collectHeartstone as creditHeartstone,
+  createRunState,
+  deliverHeartstone as creditDelivery,
+  gameOverSummary,
+  loseHeart,
+  noteBlockMined,
+  noteBlockPlaced,
+  noteSpan,
+  objectiveText,
+  score,
+  scoreBreakdown,
+  setCheckpoint,
+  tickRun,
+} from './sim/run.js';
+import { longestSurvivingSpan, spanLabel } from './sim/span.js';
 import { createRenderScene } from './render/scene.js';
 import { createChunkMeshManager } from './render/chunk-mesher.js';
 import { createEffects } from './render/effects.js';
 import { createStabilityLens } from './render/stability-lens.js';
+import { createBeaconDisplay } from './render/beacon.js';
 import { createHud } from './ui/hud.js';
+import { createScreens } from './ui/screens.js';
+import { bearingToTarget } from './ui/compass.js';
 import { createControls } from './input/controls.js';
 import { stageShot, frameTitleView } from './shots.js';
 
@@ -32,7 +64,8 @@ const FIXED_STEP = 1 / 60;
 const MAX_FRAME_TIME = 0.1;
 const MINE_REACH = 6;
 const PLACE_COOLDOWN = 0.22;
-const SPAWN_FALL_LIMIT = 0.4;
+const VOID_Y = 7.4;
+const BEST_SCORE_KEY = 'loadstone.best';
 
 const params = new URLSearchParams(window.location.search);
 const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
@@ -43,14 +76,17 @@ const canvas = document.getElementById('view');
 const hudRoot = document.getElementById('hud');
 
 const world = createWorld(seed);
-const info = generateWorld(world, seed);
+let info = generateWorld(world, seed);
 const player = createPlayer(info.spawn, -Math.PI / 2, -0.06);
 
-// The twist: solve the load field over the generated world and drop the handful of stones that
-// noise caves cut loose, so the world starts with nothing floating before anything is meshed.
+// The twist: solve the load field, drop the handful of stones the caves cut loose, and only then put
+// the finds down, so the world starts honest before anything is meshed.
 const field = createStabilityField(world);
 computeAllStability(field);
-const prunedLooseBlocks = pruneUnsupported(world, field);
+pruneUnsupported(world, field);
+
+let quest = placeHeartstones(world, info);
+computeAllStability(field, { scale: 1 });
 
 const view = createRenderScene(canvas);
 const chunks = createChunkMeshManager(view.scene, world);
@@ -58,13 +94,27 @@ chunks.rebuildAll();
 world.takeDirtyChunks();
 
 const hud = createHud(hudRoot);
+const screens = createScreens(hudRoot);
 
 const effects = createEffects({ scene: view.scene });
 const lens = createStabilityLens({ scene: view.scene, world, field, labelRoot: hudRoot });
 const collapse = createCollapseSystem({ world, field, seed, onEvent: handleCollapseEvent });
-const tremors = createTremorSchedule();
+const beaconDisplay = createBeaconDisplay({ scene: view.scene, beacon: info.beacon });
+let tremors = createTremorSchedule();
+
+let run = createRunState(info.spawn);
+let inventory = createInventory();
 
 let lensPinned = false;
+let phase = shotName ? 'shot' : 'title';
+let accumulator = 0;
+let lastFrameTime = performance.now();
+let titleClock = 0;
+let miningKey = null;
+let miningProgress = 0;
+let placeCooldown = 0;
+let bestScore = readBestScore();
+let runCount = 0;
 
 // A thin outline around the block under the crosshair.
 const highlight = new THREE.LineSegments(
@@ -75,66 +125,73 @@ highlight.visible = false;
 highlight.renderOrder = 2;
 view.scene.add(highlight);
 
-let phase = shotName ? 'shot' : 'title';
-let accumulator = 0;
-let lastFrameTime = performance.now();
-let titleClock = 0;
-let miningKey = null;
-let miningProgress = 0;
-let placeCooldown = 0;
-
 const controls = createControls(canvas, {
   onSlot: (index) => selectSlot(index),
   onSlotStep: (step) => selectSlot((player.selectedSlot + step + PLACEABLE_KINDS.length) % PLACEABLE_KINDS.length),
   onLockChange: (locked) => {
     if (phase === 'shot') return;
-    if (locked && phase !== 'playing') setPhase('playing');
+    if (locked && phase === 'paused') setPhase('playing');
     else if (!locked && phase === 'playing') setPhase('paused');
   },
-  onToggleLens: () => {
+  onLockRefused: () => {
     if (phase === 'shot') return;
+    screens.setLockNote('Pointer lock was refused. Click the view to look around — WASD and the hotbar still work.');
+  },
+  onToggleLens: () => {
+    if (phase !== 'playing') return;
     lensPinned = !lensPinned;
     syncLens(controls.isPeeking());
   },
+  onInteract: () => interact(),
 });
 
-hud.onPlay(() => {
-  controls.requestLock();
-  if (phase !== 'shot') setPhase('playing');
-});
-hud.onPauseResume(() => {
+screens.onPlay(() => {
+  startRun();
   controls.requestLock();
 });
+screens.onResume(() => {
+  screens.setLockNote(null);
+  controls.requestLock();
+});
+screens.onRestart(() => {
+  restartRun();
+});
+
 hud.onSlotClick((index) => selectSlot(index));
 selectSlot(0);
+hud.setObjective(objectiveText(run));
+hud.setFinds(0, 0);
+hud.setHearts(run.hearts);
+hud.setInventory(inventory.rows());
 
 canvas.addEventListener('click', () => {
   if (phase === 'playing' && !controls.isLocked()) controls.requestLock();
 });
 window.addEventListener('resize', () => view.resize());
 
+function readBestScore() {
+  try {
+    const stored = Number.parseInt(window.localStorage.getItem(BEST_SCORE_KEY) ?? '0', 10);
+    return Number.isFinite(stored) && stored > 0 ? stored : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveBestScore(value) {
+  if (!Number.isFinite(value) || value <= bestScore) return;
+  bestScore = Math.round(value);
+  try {
+    window.localStorage.setItem(BEST_SCORE_KEY, String(bestScore));
+  } catch {
+    // Private browsing can refuse storage; the run still ends and still shows its score.
+  }
+}
+
 function selectSlot(index) {
   const slot = Math.max(0, Math.min(PLACEABLE_KINDS.length - 1, index));
   player.selectedSlot = slot;
   hud.setSlot(slot);
-}
-
-function setPhase(next) {
-  phase = next;
-  hud.setMode(next);
-  hud.setHealth(player.health);
-  if (next !== 'playing') {
-    hud.setLensActive(false);
-    lens.setEnabled(false, view.camera);
-    controls.mouse.mine = false;
-    controls.mouse.place = false;
-    miningKey = null;
-    miningProgress = 0;
-    hud.setMiningProgress(0);
-    highlight.visible = false;
-  } else {
-    hud.setTremor(tremorBanner(tremors.state()));
-  }
 }
 
 /** The lens is on while it is pinned with T, or peeked at with Q held. */
@@ -146,6 +203,84 @@ function syncLens(peeking) {
   }
 }
 
+function setPhase(next) {
+  phase = next;
+  hud.setMode(next);
+  if (next !== 'playing') {
+    hud.setLensActive(false);
+    lens.setEnabled(false, view.camera);
+    controls.mouse.mine = false;
+    controls.mouse.place = false;
+    miningKey = null;
+    miningProgress = 0;
+    hud.setMiningProgress(0);
+    hud.setPrompt(null);
+    highlight.visible = false;
+  }
+  if (next === 'title') screens.setScreen('title');
+  else if (next === 'paused') screens.setScreen('pause');
+  else if (next === 'playing') screens.setScreen(null);
+}
+
+/** Put the player at a point, facing a direction, with no leftover velocity. */
+function placePlayerAt(point, yaw = player.yaw, pitch = player.pitch) {
+  respawnPlayer(player, point);
+  player.yaw = yaw;
+  player.pitch = pitch;
+  player.health = 100;
+  accumulator = 0;
+}
+
+/** Start (or resume) the expedition that is already loaded. */
+function startRun() {
+  setPhase('playing');
+  hud.setObjective(objectiveText(run));
+  hud.setFinds(run.delivered, run.carried);
+  hud.setHearts(run.hearts);
+  hud.setTremor(tremorBanner(tremors.state()));
+  if (!controls.isLocked()) screens.setLockNote(null);
+}
+
+/** R: rebuild the expedition from the same valley. Fresh blocks, finds, hearts, clock and tremors. */
+function restartRun() {
+  runCount += 1;
+  world.data.fill(AIR);
+  world.natural.fill(0);
+  world.info = { seed, spawn: { x: 24, y: 32, z: 48 }, beacon: null, chasm: null };
+  info = generateWorld(world, seed);
+  computeAllStability(field, { scale: 1 });
+  pruneUnsupported(world, field);
+  quest = placeHeartstones(world, info);
+  computeAllStability(field, { scale: 1 });
+  chunks.rebuildAll();
+  world.takeDirtyChunks();
+  beaconDisplay.group.position.set(info.beacon.x + 0.5, info.beacon.y, info.beacon.z + 0.5);
+  beaconDisplay.setDelivered(0);
+  collapse.reset();
+  lens.setEnabled(false, view.camera);
+  lens.invalidateAll();
+  lensPinned = false;
+  hud.setLensActive(false);
+  hud.setPrompt(null);
+  hud.setStability(null);
+  tremors = createTremorSchedule();
+  run = createRunState(info.spawn);
+  inventory = createInventory();
+  placePlayerAt(info.spawn, -Math.PI / 2, -0.06);
+  placeCooldown = 0;
+  miningKey = null;
+  miningProgress = 0;
+  hud.setInventory(inventory.rows());
+  hud.setHearts(run.hearts);
+  hud.setFinds(0, 0);
+  hud.setScore(0);
+  hud.setObjective(objectiveText(run));
+  hud.setTremor(tremorBanner(tremors.state()));
+  setPhase('playing');
+  controls.requestLock();
+  hud.showToast(`Expedition ${runCount + 1}: five heartstones, one beacon.`, 'info');
+}
+
 /** Collapse events: dust, debris landing, and debris that finds the player. */
 function handleCollapseEvent(event) {
   if (event.type === 'collapse') {
@@ -153,31 +288,136 @@ function handleCollapseEvent(event) {
   } else if (event.type === 'shatter' || event.type === 'land') {
     effects.burst(event.x, event.y, event.z, event.id, 4);
   } else if (event.type === 'hit') {
-    player.health = Math.max(0, player.health - event.amount);
-    hud.setHealth(player.health);
-    hud.flashDamage();
-    effects.addShake(0.4);
+    if (phase !== 'playing') return;
+    takeDamage(event.natural ? DEATH_REASONS.debris : DEATH_REASONS.bridge, { x: event.x, y: event.y, z: event.z });
     effects.burst(event.x, event.y, event.z, event.id, 6);
-    if (player.health <= 0) {
-      respawnPlayer(player, info.spawn);
-      player.yaw = -Math.PI / 2;
-      player.pitch = -0.06;
-      player.health = 100;
-      hud.setHealth(player.health);
-    }
   }
 }
 
-function returnToSpawn() {
-  respawnPlayer(player, info.spawn);
-  player.yaw = -Math.PI / 2;
-  player.pitch = -0.06;
+/**
+ * Lose one heart, flash the HUD and either put the player back on their last checkpoint or end the
+ * run. Called from debris hits and from falling into the chasm.
+ */
+function takeDamage(reason, at = null) {
+  if (phase !== 'playing' || run.status !== 'running') return;
+  hud.flashDamage();
+  effects.addShake(0.55);
+  const ended = loseHeart(run, reason);
+  hud.setHearts(run.hearts);
+  hud.setScore(score(run));
+  if (ended) {
+    endRun('lost', reason);
+    return;
+  }
+  hud.showToast(`${reason} — one heart gone`, 'bad');
+  placePlayerAt(run.checkpoint, -Math.PI / 2, -0.06);
+  if (at) effects.burst(at.x, at.y, at.z, 0, 8);
+}
+
+/** Freeze the expedition and put up the matching screen. */
+function endRun(result, reason) {
+  run.longestSpan = Math.max(run.longestSpan, longestSurvivingSpan(world));
+  if (result === 'won') {
+    const breakdown = scoreBreakdown(run);
+    saveBestScore(breakdown.total);
+    screens.setVictory({ breakdown, best: bestScore, seconds: breakdown.seconds });
+  } else {
+    const summary = gameOverSummary(run);
+    saveBestScore(summary.score);
+    screens.setGameOver({ ...summary, score: summary.score, best: bestScore, collected: run.collected });
+  }
+  setPhase(result);
+  if (document.pointerLockElement === canvas) document.exitPointerLock();
+  hud.showToast(result === 'won' ? 'The beacon burns.' : reason, result === 'won' ? 'good' : 'bad');
 }
 
 function positionCameraAtEye() {
   const eye = eyePosition(player);
   view.camera.position.set(eye.x, eye.y, eye.z);
   view.camera.rotation.set(player.pitch, player.yaw, 0);
+}
+
+/** E: take a heartstone, work the forge, or hand a stone to the beacon — whichever is in reach. */
+function interact() {
+  if (phase !== 'playing' || run.status !== 'running') return;
+  const position = player;
+  const site = heartstoneInReach(quest.sites, position);
+  if (site) {
+    const taken = collectHeartstone(world, quest.sites, position);
+    if (taken) {
+      creditHeartstone(run);
+      hud.setFinds(run.delivered, run.carried);
+      hud.setObjective(objectiveText(run));
+      hud.showToast('Heartstone taken — carry it to the beacon.', 'good');
+      effects.burst(taken.x, taken.y, taken.z, 12, 10);
+    }
+    return;
+  }
+  if (atForge(info.forge, position)) {
+    const result = inventory.forgeGirders();
+    hud.setInventory(inventory.rows());
+    if (result.ironUsed > 0) hud.showToast(`Forge: ${result.ironUsed} iron → ${result.girders} girders.`, 'good');
+    else hud.showToast('The forge is cold: mine ember ore for iron.', 'info');
+    return;
+  }
+  if (atBeacon(info.beacon, position)) {
+    if (run.carried === 0) {
+      hud.showToast('The beacon waits for a heartstone.', 'info');
+      return;
+    }
+    const won = creditDelivery(run);
+    hud.setFinds(run.delivered, run.carried);
+    hud.setScore(score(run));
+    beaconDisplay.setDelivered(run.delivered);
+    tremors.setPressure(run.delivered);
+    hud.setObjective(objectiveText(run));
+    if (won) {
+      endRun('won', 'The beacon burns');
+    } else {
+      hud.showToast(`Delivered ${run.delivered} of 5 — the valley shakes harder.`, 'good');
+      effects.addShake(0.4);
+    }
+    return;
+  }
+  hud.showToast('Nothing to use here.', 'info');
+}
+
+/** The prompt above the hotbar, recomputed every frame from what is in reach. */
+function updatePrompt() {
+  if (phase !== 'playing') return;
+  if (heartstoneInReach(quest.sites, player)) {
+    hud.setPrompt('E — take the heartstone');
+    return;
+  }
+  if (atForge(info.forge, player)) {
+    const iron = inventory.count('iron');
+    hud.setPrompt(iron > 0 ? `E — forge ${iron} iron into ${iron * 2} girders` : 'E — forge (mine ember ore for iron)');
+    return;
+  }
+  if (atBeacon(info.beacon, player)) {
+    hud.setPrompt(run.carried > 0 ? `E — deliver a heartstone (${run.carried} carried)` : 'E — the beacon waits for a heartstone');
+    return;
+  }
+  hud.setPrompt(null);
+}
+
+/** The compass points at the nearest find, then at the beacon. */
+function updateCompass() {
+  if (phase !== 'playing' || run.status !== 'running') {
+    hud.compass.setTarget(null);
+    return;
+  }
+  const target = nextObjective(quest.sites, player, info.beacon, { delivered: run.delivered });
+  if (!target) {
+    hud.compass.setTarget(null);
+    return;
+  }
+  hud.compass.setTarget({
+    label: target.kind === 'beacon' ? 'The Beacon' : target.label,
+    kind: target.kind,
+    distance: Math.hypot(target.x - player.x, target.y - player.y, target.z - player.z),
+    angle: bearingToTarget(player, target),
+  });
 }
 
 /** Mine the block under the crosshair while the button is held; place on the face clicked. */
@@ -220,7 +460,14 @@ function updateInteraction(dt) {
     const hardness = blockKind(hit.block).hardness;
     hud.setMiningProgress(miningProgress / hardness);
     if (miningProgress >= hardness) {
+      const wasNatural = world.naturalAt(hit.x, hit.y, hit.z);
       world.set(hit.x, hit.y, hit.z, AIR);
+      const gained = inventory.harvest(hit.block, { natural: wasNatural });
+      noteBlockMined(run, { ore: wasNatural && hit.block === ORE });
+      if (gained) {
+        hud.setInventory(inventory.rows());
+        if (gained.kind === 'iron') hud.showToast('Ember ore → 1 iron. Take it to the forge.', 'good');
+      }
       collapse.notifyEdit(hit.x, hit.y, hit.z);
       lens.invalidateCell(hit.x, hit.y, hit.z);
       effects.burst(hit.x, hit.y, hit.z, hit.block, 6);
@@ -241,14 +488,33 @@ function updateInteraction(dt) {
     const pz = hit.z + hit.nz;
     const block = PLACEABLE_KINDS[player.selectedSlot];
     const open = world.inBounds(px, py, pz) && world.get(px, py, pz) === AIR;
-    if (open && !blockOverlapsPlayer(player, px, py, pz)) {
+    if (!open || blockOverlapsPlayer(player, px, py, pz)) {
+      placeCooldown = 0.12;
+    } else if (!inventory.canPlace(block)) {
+      hud.showToast(`No ${blockKind(block).name.toLowerCase()} left — mine or forge more.`, 'bad');
+      placeCooldown = 0.4;
+    } else {
+      inventory.spend(block);
       world.set(px, py, pz, block);
+      noteBlockPlaced(run);
+      hud.setInventory(inventory.rows());
+      if (block === FLAG) {
+        setCheckpoint(run, { x: px + 0.5, y: py + 0.1, z: pz + 0.5 });
+        hud.showToast('Wayflag planted — a lost heart comes back here.', 'good');
+      }
       collapse.notifyEdit(px, py, pz);
       lens.invalidateCell(px, py, pz);
       placeCooldown = PLACE_COOLDOWN;
-    } else {
-      placeCooldown = 0.12;
     }
+  }
+}
+
+/** Falling into the chasm, or off the bottom of the world, costs a heart. */
+function checkVoidFall() {
+  if (run.status !== 'running') return;
+  const insideGorge = Math.abs(player.x - CHASM_CENTER_X) <= 16;
+  if (player.y < VOID_Y && (insideGorge || player.y < 0.5)) {
+    takeDamage(DEATH_REASONS.chasm);
   }
 }
 
@@ -261,11 +527,14 @@ function stepSimulation(dt) {
     player.pitch = turned.pitch;
   }
 
-  if (controls.takeRespawn()) returnToSpawn();
+  tickRun(run, dt);
   stepPlayer(player, world, controls.readMovement(), dt);
-  if (player.y < SPAWN_FALL_LIMIT) returnToSpawn();
+  checkVoidFall();
+  if (run.status !== 'running' || phase !== 'playing') return;
 
   updateInteraction(dt);
+  updatePrompt();
+  updateCompass();
 
   // Tremors: re-solve at the new decay scale when one starts or ends, then let the collapse system
   // work through whatever lost its hold, at a fixed budget per step.
@@ -278,26 +547,40 @@ function stepSimulation(dt) {
     effects.triggerRumble(tremor.started ? 1 : 0.35);
     if (unsupported > 0) effects.addShake(Math.min(0.4, unsupported * 0.01));
   }
+  if (tremor.ended) {
+    const span = longestSurvivingSpan(world);
+    const previous = run.longestSpan;
+    noteSpan(run, span);
+    if (span > previous && span >= 3) hud.showToast(`Bridge held: ${spanLabel(span)}`, 'good');
+  }
   const removed = collapse.update(dt, player);
   if (removed > 0) {
     lens.invalidateAll();
     effects.addShake(Math.min(0.5, removed * 0.012));
   }
   syncLens(controls.isPeeking());
+
+  hud.setScore(score(run));
+  hud.setFinds(run.delivered, run.carried);
+  hud.setTipsVisible(run.elapsed < 60);
+  hud.setObjective(objectiveText(run));
+  if (run.status !== 'running') endRun(run.status, run.endReason);
 }
 
-/** The interactive title screen: the same fixed vantage as the title shot, with a slow drift. */
+/** The title screen's slow fly-over of the real valley. */
 function updateTitleCamera(dt) {
   titleClock += dt;
-  frameTitleView(view.camera, world);
-  view.camera.position.y += Math.sin(titleClock * 0.35) * 0.8;
-  view.camera.rotation.x += 0.02 + Math.sin(titleClock * 0.22) * 0.012;
+  frameTitleView(view.camera, world, titleClock);
 }
 
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min((now - lastFrameTime) / 1000, MAX_FRAME_TIME);
   lastFrameTime = now;
+
+  if (controls.takeRestart()) {
+    restartRun();
+  }
 
   if (phase === 'playing') {
     accumulator = Math.min(accumulator + dt, 0.25);
@@ -320,6 +603,7 @@ function frame(now) {
   chunks.update(world.takeDirtyChunks());
   effects.update(phase === 'playing' ? dt : 0, collapse.debris);
   lens.update(phase === 'playing' ? dt : 0, view.camera);
+  beaconDisplay.update(dt);
   view.render();
 }
 
@@ -327,19 +611,27 @@ function frame(now) {
 window.__loadstone = {
   world,
   player,
-  info,
+  get info() { return info; },
+  get quest() { return quest; },
+  get run() { return run; },
+  get inventory() { return inventory; },
   camera: view.camera,
   chunks,
   controls,
+  screens,
+  hud,
   seed,
   field,
-  prunedLooseBlocks,
   collapse,
-  tremors,
+  tremors: () => tremors,
   lens,
   effects,
-  stabilityAt: (x, y, z) => stabilityAt(field, x, y, z),
+  beaconDisplay,
   get phase() { return phase; },
+  get bestScore() { return bestScore; },
+  stabilityAt: (x, y, z) => stabilityAt(field, x, y, z),
+  longestSpan: () => longestSurvivingSpan(world),
+  restart: () => restartRun(),
 };
 
 if (shotName) {
@@ -347,13 +639,19 @@ if (shotName) {
     world,
     player,
     info,
+    quest,
+    run,
+    inventory,
     hud,
+    screens,
     camera: view.camera,
     field,
     lens,
     collapse,
     effects,
     tremors,
+    beaconDisplay,
+    seed,
   });
   chunks.update(world.takeDirtyChunks());
   view.resize();
@@ -362,6 +660,7 @@ if (shotName) {
   const paintShot = () => {
     effects.update(0, collapse.debris);
     lens.update(0, view.camera);
+    beaconDisplay.update(0.016);
     view.render();
     painted += 1;
     if (painted < 2) requestAnimationFrame(paintShot);

@@ -1,25 +1,18 @@
-// The screen furniture, drawn with plain DOM over the canvas: crosshair with a mining meter, the
-// six-slot hotbar, the top-left name and twist line, the title screen and the pause note. No
-// three.js here: the HUD only reads block definitions so its swatches match the world.
+// The in-game screen furniture, drawn with plain DOM over the canvas: crosshair and mining meter,
+// the five-slot hotbar with finite counts, the objective card, the compass, the tremor banner, the
+// hearts and score, the load readout and the lens legend, the interaction prompt, a short tips line
+// that fades after the first minute, and the damage flash. No three.js: the HUD only reads block
+// definitions so its swatches match the world. The four full screens live in ui/screens.js.
 
-import { BLOCK_KINDS, PLACEABLE_KINDS } from '../sim/blocks.js';
+import { PLACEABLE_KINDS, blockKind } from '../sim/blocks.js';
+import { MAX_HEARTS } from '../sim/run.js';
 import { stabilityLabel, stabilityVerdict } from '../sim/stability.js';
+import { createCompass } from './compass.js';
 
 /** The rule every player-facing screen repeats, in one sentence. */
 export const TWIST_SENTENCE = 'Nothing floats: every block must hold its own weight.';
 
-const KEY_HINTS = [
-  ['W A S D', 'walk'],
-  ['Shift', 'sprint'],
-  ['Space', 'jump'],
-  ['Mouse', 'look'],
-  ['Left click', 'mine'],
-  ['Right click', 'place'],
-  ['1 – 6', 'pick a block'],
-  ['T', 'load lens'],
-  ['Q', 'peek at load'],
-  ['R', 'return to spawn'],
-];
+const TIPS = 'WASD walk · Space jump · Left click mine · Right click place · E interact · R restart';
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -28,10 +21,7 @@ function element(tag, className, text) {
   return node;
 }
 
-/**
- * Build the HUD inside `root` and return the setters the game loop uses. Every mode (title, playing,
- * paused) is a data attribute on the root, so the CSS in index.html decides what shows.
- */
+/** Build the HUD inside `root` and return the setters the game loop uses. */
 export function createHud(root) {
   root.className = 'hud';
   root.dataset.mode = 'title';
@@ -39,6 +29,13 @@ export function createHud(root) {
 
   const brand = element('div', 'hud-brand', 'LOADSTONE');
   const twist = element('div', 'hud-twist', TWIST_SENTENCE);
+
+  const objective = element('div', 'objective');
+  objective.append(element('div', 'objective-label', 'Objective'));
+  const objectiveText = element('div', 'objective-text', 'Find the five heartstones.');
+  objective.appendChild(objectiveText);
+
+  const compass = createCompass(root);
 
   const crosshair = element('div', 'crosshair');
   crosshair.appendChild(element('div', 'crosshair-dot'));
@@ -67,80 +64,126 @@ export function createHud(root) {
   const tremorBanner = element('div', 'tremor-banner');
   tremorBanner.dataset.tone = 'calm';
 
-  const health = element('div', 'health');
-  const healthLabel = element('span', 'health-label', 'Body');
-  const healthBar = element('div', 'health-bar');
-  const healthFill = element('span');
-  healthBar.appendChild(healthFill);
-  health.append(healthLabel, healthBar);
+  const hearts = element('div', 'hearts');
+  const heartPips = Array.from({ length: MAX_HEARTS }, () => {
+    const pip = element('span', 'heart', '♥');
+    hearts.appendChild(pip);
+    return pip;
+  });
+  hearts.setAttribute('aria-label', 'hearts');
+
+  const score = element('div', 'score');
+  score.append(element('span', 'score-label', 'Score'), element('span', 'score-value', '0'));
+  const scoreValue = score.querySelector('.score-value');
+
+  const finds = element('div', 'finds');
+  finds.append(element('span', 'finds-icon', '◆'), element('span', 'finds-value', '0 / 5'));
+  const findsValue = finds.querySelector('.finds-value');
+
+  const statRow = element('div', 'stat-row');
+  statRow.append(hearts, score, finds);
+
+  const prompt = element('div', 'prompt');
+  prompt.hidden = true;
+
+  const toast = element('div', 'toast');
+  toast.hidden = true;
+
+  const tips = element('div', 'tips', TIPS);
 
   const damageFlash = element('div', 'damage-flash');
 
   const hotbar = element('div', 'hotbar');
   hotbar.setAttribute('role', 'toolbar');
   hotbar.setAttribute('aria-label', 'Block palette');
-  const slotButtons = PLACEABLE_KINDS.map((id, index) => {
-    const kind = BLOCK_KINDS[id];
+  const slots = PLACEABLE_KINDS.map((id, index) => {
+    const kind = blockKind(id);
     const button = element('button', 'slot');
     button.type = 'button';
     button.dataset.slot = String(index);
     button.setAttribute('aria-label', `${kind.name}, key ${index + 1}`);
     const swatch = element('span', 'slot-swatch');
     swatch.style.background = kind.color;
+    const count = element('span', 'slot-count', '0');
     const name = element('span', 'slot-name', kind.name);
     const key = element('span', 'slot-key', String(index + 1));
-    button.append(key, swatch, name);
+    button.append(key, swatch, count, name);
     hotbar.appendChild(button);
-    return button;
+    return { button, count, name };
   });
 
-  const hint = element('div', 'hint', 'Click to look around · WASD walk · Space jump · Left click mine · Right click place · T load lens · R return');
+  const hint = element('div', 'hint', 'Left click mine · Right click place · E interact · 1 – 5 pick · T load lens · Q peek · R restart');
 
-  const titleScreen = element('div', 'title-screen');
-  const titleCard = element('div', 'title-card');
-  const kicker = element('div', 'title-kicker', 'A voxel sandbox in three dimensions');
-  const name = element('h1', 'title-name', 'LOADSTONE');
-  const rule = element('div', 'title-rule');
-  const titleTwist = element('p', 'title-twist', TWIST_SENTENCE);
-  const play = element('div', 'title-play', 'Click to play');
-  const keys = element('div', 'title-keys');
-  for (const [key, action] of KEY_HINTS) {
-    const line = element('div');
-    line.append(element('b', null, key), document.createTextNode(` ${action}`));
-    keys.appendChild(line);
-  }
-  titleCard.append(kicker, name, rule, titleTwist, play, keys);
-  titleScreen.appendChild(titleCard);
-
-  const pauseNote = element('div', 'pause-note');
-  pauseNote.hidden = true;
-  const pauseCard = element('div', 'pause-card');
-  const pauseTitle = element('h2', null, 'Paused');
-  const pauseLine = element('p');
-  pauseLine.append(document.createTextNode('Click to keep building. '), element('em', null, TWIST_SENTENCE));
-  pauseCard.append(pauseTitle, pauseLine);
-  pauseNote.appendChild(pauseCard);
-
-  root.append(brand, twist, crosshair, mining, stability, legend, tremorBanner, health, damageFlash, hint, hotbar, titleScreen, pauseNote);
+  root.append(
+    brand,
+    twist,
+    objective,
+    crosshair,
+    mining,
+    stability,
+    legend,
+    tremorBanner,
+    statRow,
+    prompt,
+    toast,
+    tips,
+    damageFlash,
+    hint,
+    hotbar,
+  );
 
   let slot = 0;
   function setSlot(index) {
     slot = index;
-    slotButtons.forEach((button, i) => button.setAttribute('aria-selected', i === index ? 'true' : 'false'));
+    slots.forEach((row, i) => row.button.setAttribute('aria-selected', i === index ? 'true' : 'false'));
   }
 
   function setMode(mode) {
     root.dataset.mode = mode;
-    titleScreen.hidden = mode !== 'title';
-    pauseNote.hidden = mode !== 'paused';
-    mining.style.display = mode === 'playing' ? 'block' : 'none';
-    stability.style.display = mode === 'playing' ? 'block' : 'none';
-    health.style.display = mode === 'playing' ? 'flex' : 'none';
-    tremorBanner.style.display = mode === 'playing' ? 'block' : 'none';
-    hint.textContent =
-      mode === 'playing'
-        ? 'Left click mine · Right click place · 1 – 6 pick · T load lens · Q peek · R return'
-        : 'Click to look around · WASD walk · Space jump · Left click mine · Right click place · R return';
+    const playing = mode === 'playing' || mode === 'shot';
+    objective.style.display = playing || mode === 'paused' ? 'block' : 'none';
+    crosshair.style.display = playing ? 'block' : 'none';
+    mining.style.display = playing ? 'block' : 'none';
+    stability.style.display = playing ? 'block' : 'none';
+    tremorBanner.style.display = playing ? 'block' : 'none';
+    statRow.style.display = playing ? 'flex' : 'none';
+    hotbar.style.display = playing ? 'flex' : 'none';
+    hint.style.display = playing ? 'block' : 'none';
+    tips.style.display = playing ? 'block' : 'none';
+    compass.root.style.display = playing ? 'flex' : 'none';
+    damageFlash.style.display = playing ? 'block' : 'none';
+  }
+
+  function setObjective(text) {
+    objectiveText.textContent = text;
+  }
+
+  function setScore(value) {
+    scoreValue.textContent = String(Math.round(value));
+  }
+
+  function setHearts(value) {
+    heartPips.forEach((pip, index) => {
+      pip.dataset.full = index < value ? 'yes' : 'no';
+    });
+  }
+
+  /** Finds: delivered out of five, and how many are being carried right now. */
+  function setFinds(delivered, carried = 0, total = 5) {
+    const carry = carried > 0 ? ` · carrying ${carried}` : '';
+    findsValue.textContent = `${delivered} / ${total}${carry}`;
+    finds.dataset.carrying = carried > 0 ? 'yes' : 'no';
+  }
+
+  /** The five hotbar rows: name, count, and whether the pack can afford one. */
+  function setInventory(rows) {
+    rows.forEach((row, index) => {
+      const entry = slots[index];
+      if (!entry) return;
+      entry.count.textContent = String(row.count);
+      entry.button.dataset.empty = row.count > 0 ? 'no' : 'yes';
+      entry.button.setAttribute('aria-label', `${row.name}, key ${index + 1}, ${row.count} left`);
+    });
   }
 
   function setMiningProgress(progress) {
@@ -169,14 +212,7 @@ export function createHud(root) {
     tremorBanner.dataset.tone = tone;
   }
 
-  /** Body integrity, 0..100. */
-  function setHealth(value) {
-    const clamped = Math.max(0, Math.min(100, Math.round(value)));
-    healthFill.style.width = `${clamped}%`;
-    health.dataset.tone = clamped <= 30 ? 'low' : 'ok';
-  }
-
-  /** A red pulse over the screen when debris connects. */
+  /** A red pulse over the screen when debris connects or a fall bites. */
   function flashDamage() {
     damageFlash.classList.remove('is-hit');
     // Force a reflow so the animation restarts on a second hit.
@@ -184,40 +220,70 @@ export function createHud(root) {
     damageFlash.classList.add('is-hit');
   }
 
+  /** A one-line interaction prompt above the hotbar: "E — take the heartstone". */
+  function setPrompt(text) {
+    if (!text) {
+      prompt.hidden = true;
+      return;
+    }
+    prompt.textContent = text;
+    prompt.hidden = false;
+  }
+
+  /** A short-lived message near the centre, for pickups, deliveries and the forge. */
+  let toastTimer = null;
+  function showToast(text, tone = 'info') {
+    toast.textContent = text;
+    toast.dataset.tone = tone;
+    toast.hidden = false;
+    toast.classList.remove('is-fresh');
+    void toast.offsetWidth;
+    toast.classList.add('is-fresh');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast.hidden = true;
+    }, 2600);
+  }
+
+  /** The controls tip line fades out after the first minute of a run. */
+  function setTipsVisible(visible) {
+    tips.dataset.visible = visible ? 'yes' : 'no';
+  }
+
   /** Show or hide the lens legend and the lens-only chrome. */
   function setLensActive(active) {
     root.dataset.lens = active ? 'on' : 'off';
   }
 
-  let playHandler = null;
-  let pauseHandler = null;
   let slotHandler = null;
 
-  titleScreen.addEventListener('click', () => playHandler?.());
-  pauseNote.addEventListener('click', () => pauseHandler?.());
-  slotButtons.forEach((button, index) => {
-    button.addEventListener('click', () => slotHandler?.(index));
+  slots.forEach((row, index) => {
+    row.button.addEventListener('click', () => slotHandler?.(index));
   });
 
   setSlot(0);
+  setHearts(MAX_HEARTS);
+  setFinds(0, 0);
   setMode('title');
 
   return {
     root,
+    compass,
     setMode,
     setSlot,
+    setObjective,
+    setScore,
+    setHearts,
+    setFinds,
+    setInventory,
     setMiningProgress,
     setStability,
     setTremor,
-    setHealth,
     flashDamage,
+    setPrompt,
+    showToast,
+    setTipsVisible,
     setLensActive,
-    onPlay: (handler) => {
-      playHandler = handler;
-    },
-    onPauseResume: (handler) => {
-      pauseHandler = handler;
-    },
     onSlotClick: (handler) => {
       slotHandler = handler;
     },

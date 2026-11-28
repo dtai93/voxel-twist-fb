@@ -66,7 +66,7 @@ function findTowerSite(world, info) {
     if (Math.abs(x - CHASM_CENTER_X) < 11) continue;
     if (!world.inBounds(x - 3, 4, z - 3) || !world.inBounds(x + 3, 40, z + 3)) continue;
     if (Math.hypot(x - BEACON_POINT.x, z - BEACON_POINT.z) < 9) continue;
-    let base = world.topSolidY(x, z);
+    const base = world.topSolidY(x, z);
     if (base < 22) continue;
     let flat = true;
     for (let dz = -TOWER_HALF; dz <= TOWER_HALF && flat; dz += 1) {
@@ -79,7 +79,6 @@ function findTowerSite(world, info) {
         for (let y = top + 1; y <= base + TOWER_HEIGHT + 2; y += 1) {
           if (world.get(x + dx, y, z + dz) !== AIR) flat = false;
         }
-        base = Math.max(base, top);
         if (!flat) break;
       }
     }
@@ -95,6 +94,15 @@ function findTowerSite(world, info) {
  */
 function buildRuinedTower(world, site) {
   const { x, y, z } = site;
+  // Level the whole footprint up to the chosen floor height first: on a rolling plateau one corner
+  // can sit a block lower, and a wall raised from the average would start with a block of air under
+  // it — exactly the floating ruin this game is about not having.
+  for (let dz = -TOWER_HALF; dz <= TOWER_HALF; dz += 1) {
+    for (let dx = -TOWER_HALF; dx <= TOWER_HALF; dx += 1) {
+      const top = world.topSolidY(x + dx, z + dz);
+      for (let level = top + 1; level <= y; level += 1) world.set(x + dx, level, z + dz, STONE);
+    }
+  }
   clearBox(world, x - TOWER_HALF, x + TOWER_HALF, y + 1, y + TOWER_HEIGHT + 1, z - TOWER_HALF, z + TOWER_HALF);
   // Dress the floor so the inside reads as a floor rather than a grass patch.
   for (let dz = -TOWER_HALF + 1; dz <= TOWER_HALF - 1; dz += 1) {

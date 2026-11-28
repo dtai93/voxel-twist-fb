@@ -4,9 +4,9 @@
 // DevTools Protocol using Node's global WebSocket, wait for the game to set window.__shotReady, and
 // capture a 1280x800 JPEG. Quality steps down until the file fits the entry's 240 KB cap.
 //
-//   node tools/shoot.mjs                             capture the title, play and depth scenes
-//   node tools/shoot.mjs play                        capture just one scene
-//   node tools/shoot.mjs title play depth --seed 7   choose the seed and scene list
+//   node tools/shoot.mjs                              capture title, play, collapse and gameover
+//   node tools/shoot.mjs play                         capture just one scene
+//   node tools/shoot.mjs title play victory --seed 7  choose the seed and scene list
 //
 // Files are numbered in the order given (1-title.jpg, 2-play.jpg, ...) so the first is the cover.
 //
@@ -35,7 +35,7 @@ function parseArgs(argv) {
     else if (arg.startsWith('--')) throw new Error(`unknown option ${arg}`);
     else names.push(arg);
   }
-  return { names: names.length > 0 ? names : ['title', 'play', 'depth'], seed, baseUrl };
+  return { names: names.length > 0 ? names : ['title', 'play', 'collapse', 'gameover'], seed, baseUrl };
 }
 
 async function urlIsUp(url) {

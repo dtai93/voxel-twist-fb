@@ -17,13 +17,16 @@ export function createControls(canvas, {
   onSlotStep = () => {},
   onLockChange = () => {},
   onToggleLens = () => {},
+  onInteract = () => {},
+  onLockRefused = () => {},
 } = {}) {
   const held = new Set();
   const lookDelta = { x: 0, y: 0 };
   const mouse = { mine: false, place: false };
   let pendingSlot = -1;
-  let respawnRequested = false;
+  let restartRequested = false;
   let locked = false;
+  let lockFailed = false;
 
   function setLocked(next) {
     locked = next;
@@ -41,8 +44,9 @@ export function createControls(canvas, {
     }
     held.add(event.code);
     if (MOVE_KEYS.has(event.code)) event.preventDefault();
-    if (event.code === 'KeyR') respawnRequested = true;
+    if (event.code === 'KeyR') restartRequested = true;
     if (event.code === 'KeyT') onToggleLens();
+    if (event.code === 'KeyE') onInteract();
     if (event.code.startsWith('Digit')) {
       const index = Number.parseInt(event.code.slice(5), 10) - 1;
       if (index >= 0 && index < 6) {
@@ -104,8 +108,28 @@ export function createControls(canvas, {
   /** Ask for pointer lock; browsers only honour this from a user gesture such as a click. */
   function requestLock() {
     if (locked) return;
-    const result = canvas.requestPointerLock?.();
-    if (result && typeof result.catch === 'function') result.catch(() => {});
+    if (typeof canvas.requestPointerLock !== 'function') {
+      lockFailed = true;
+      onLockRefused();
+      return;
+    }
+    try {
+      const result = canvas.requestPointerLock();
+      if (result && typeof result.catch === 'function') {
+        result.catch(() => {
+          lockFailed = true;
+          onLockRefused();
+        });
+      }
+    } catch {
+      lockFailed = true;
+      onLockRefused();
+    }
+  }
+
+  /** Whether a pointer-lock request was refused this session (browser policy, not a crash). */
+  function wasLockRefused() {
+    return lockFailed;
   }
 
   function isDown(...codes) {
@@ -150,9 +174,10 @@ export function createControls(canvas, {
     return slot;
   }
 
-  function takeRespawn() {
-    const requested = respawnRequested;
-    respawnRequested = false;
+  /** R: a restart request, consumed once by the loop. Works from any screen. */
+  function takeRestart() {
+    const requested = restartRequested;
+    restartRequested = false;
     return requested;
   }
 
@@ -162,7 +187,8 @@ export function createControls(canvas, {
     takeLook,
     applyLook,
     takeSlot,
-    takeRespawn,
+    takeRestart,
+    wasLockRefused,
     isPeeking,
     requestLock,
     isLocked: () => locked,

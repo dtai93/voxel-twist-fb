@@ -110,9 +110,12 @@ export function createCollapseSystem({ world, field, seed = 1, onEvent = () => {
         if (world.data[index] === AIR || field.values[index] >= UNSUPPORTED_BELOW) continue;
         const cell = cellFromIndex(world, index);
         const id = world.data[index];
+        // Capture the natural flag before world.set clears it: it decides whether a hit is the
+        // valley's own rock or the player's own bridge coming down on them.
+        const wasNatural = world.natural[index] === 1;
         world.set(cell.x, cell.y, cell.z, AIR);
         field.values[index] = 0;
-        spawnDebris(cell, id);
+        spawnDebris(cell, id, wasNatural);
         next.push(cell);
         for (const [dx, dy, dz] of NEIGHBOUR_STEPS) next.push({ x: cell.x + dx, y: cell.y + dy, z: cell.z + dz });
         removed += 1;
@@ -126,11 +129,11 @@ export function createCollapseSystem({ world, field, seed = 1, onEvent = () => {
     return removed;
   }
 
-  function spawnDebris(cell, id) {
-    onEvent({ type: 'collapse', x: cell.x, y: cell.y, z: cell.z, id });
+  function spawnDebris(cell, id, natural = true) {
+    onEvent({ type: 'collapse', x: cell.x, y: cell.y, z: cell.z, id, natural });
     if (debris.length >= MAX_DEBRIS) {
       stats.dropped += 1;
-      onEvent({ type: 'shatter', x: cell.x, y: cell.y, z: cell.z, id });
+      onEvent({ type: 'shatter', x: cell.x, y: cell.y, z: cell.z, id, natural });
       return;
     }
     const h1 = cellHash(cell.x, cell.y, cell.z, seed, 1);
@@ -146,6 +149,7 @@ export function createCollapseSystem({ world, field, seed = 1, onEvent = () => {
       vy: 0.5 + h4 * 1.6,
       vz: (h5 - 0.5) * 1.7,
       id,
+      natural,
       spin: (h1 - 0.5) * 5,
       rot: h2 * Math.PI * 2,
       age: 0,
@@ -196,7 +200,7 @@ export function createCollapseSystem({ world, field, seed = 1, onEvent = () => {
       if (!d.hitPlayer && player && blockOverlapsPlayer(player, cellX, cellY, cellZ)) {
         d.hitPlayer = true;
         const amount = Math.min(34, Math.max(6, Math.round(4 - d.vy * 0.5)));
-        onEvent({ type: 'hit', amount, x: d.x, y: d.y, z: d.z, id: d.id });
+        onEvent({ type: 'hit', amount, x: d.x, y: d.y, z: d.z, id: d.id, natural: d.natural });
       }
 
       const belowY = Math.floor(d.y - 0.5 - LANDING_RADIUS);

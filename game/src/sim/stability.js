@@ -32,7 +32,7 @@ export const SUPPORT_DECAY = {
   [DIRT]: { below: 2, side: 40, above: 62 },
   [STONE]: { below: 2, side: 24, above: 48 },
   [TIMBER]: { below: 3, side: 22, above: 44 },
-  [GIRDER]: { below: 2, side: 8, above: 40 },
+  [GIRDER]: { below: 2, side: 5, above: 40 },
   [GLASS]: { below: 6, side: 46, above: 70 },
   [LANTERN]: { below: 4, side: 44, above: 8 },
   [ORE]: { below: 2, side: 24, above: 48 },
@@ -65,6 +65,9 @@ export function decayFor(id, direction, natural = false, scale = 1) {
   // off undisturbed stone is nearly free, so caves and cliffs stand until a player cuts into them.
   if (natural) base = direction === 'below' ? 0 : Math.min(base, 2);
   if (base === 0) return 0;
+  // A tremor shakes spans, not stacks: vertical load is not multiplied, so a pier the player raises
+  // from the canyon floor keeps standing while the bridge it carries sheds pieces.
+  if (direction === 'below') return base;
   return Math.ceil(base * scale);
 }
 
