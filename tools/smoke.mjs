@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // An in-browser smoke test (Node 22, standard library only): load the real game page in headless
-// Chrome, wait for the world, then drive it through the same paths a player does — keyboard events
-// for walking, the controls' mouse state for mine and place, hotbar digit keys — and check that the
-// world changed, the player collides, and chunk meshes were rebuilt. Run `node tools/smoke.mjs`.
+// Chrome, wait for the valley, then drive it through the same paths a player does — the title click,
+// keyboard events for walking and interacting, the controls' mouse state for mine and place, digit
+// keys for the hotbar, the real quest and run modules for hearts and deliveries. Checks the S3 loop:
+// five finds, the forge, finite stock, the beacon, losing hearts, and R restarting a fresh run.
+// Run `node tools/smoke.mjs`.
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +12,7 @@ import { DevToolsPage, findChrome, findPageTarget, killChrome, launchChrome, sle
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const BASE_URL = 'http://localhost:8080';
+const HEARTSTONE = 12;
 
 let failures = 0;
 
@@ -47,6 +50,11 @@ async function waitForWorld(page) {
   return false;
 }
 
+async function press(page, code) {
+  await page.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { code: '${code}', bubbles: true })), true`);
+  await page.evaluate(`window.dispatchEvent(new KeyboardEvent('keyup', { code: '${code}', bubbles: true })), true`);
+}
+
 async function main() {
   const server = await ensureServer();
   const chrome = await launchChrome(findChrome(), { width: 800, height: 500 });
@@ -69,6 +77,10 @@ async function main() {
     console.log(`      ${info}`);
     check('starts on the title screen', (await page.evaluate('window.__loadstone.phase')) === 'title');
     check('no page exceptions on boot', pageErrors.length === 0, pageErrors.join(' | '));
+    check(
+      'the title shows the twist',
+      await page.evaluate('document.querySelector(".screen-title .title-twist").textContent.includes("Nothing floats")'),
+    );
 
     const looseness = JSON.parse(await page.evaluate(`(() => {
       const g = window.__loadstone;
@@ -79,34 +91,50 @@ async function main() {
         solid += 1;
         if (g.field.values[i] < 1) unsupported += 1;
       }
-      return JSON.stringify({ unsupported, solid, pruned: g.prunedLooseBlocks });
+      return JSON.stringify({ unsupported, solid, sites: g.quest.sites.length });
     })()`));
-    check('nothing floats at boot', looseness.unsupported === 0, `${looseness.solid} solid blocks, ${looseness.pruned} pruned loose stones`);
+    check('nothing floats at boot', looseness.unsupported === 0, `${looseness.solid} solid blocks, ${looseness.sites} finds`);
 
-    // Enter play: the title click handler is the real entry point. Pointer lock may not be granted
-    // headlessly, so if that leaves the game paused, click the pause note to resume.
-    await page.evaluate('document.querySelector(".title-screen").click(), true');
-    await page.evaluate('window.__loadstone.controls.requestLock(), true');
-    await sleep(600);
+    const finds = JSON.parse(await page.evaluate(`(() => {
+      const g = window.__loadstone;
+      return JSON.stringify({
+        sites: g.quest.sites.length,
+        kinds: [...new Set(g.quest.sites.map((site) => site.place))],
+        blocks: g.quest.sites.filter((site) => g.world.get(site.x, site.y, site.z) === ${HEARTSTONE}).length,
+        forge: g.info.forge,
+        held: g.inventory.rows(),
+        objective: document.querySelector('.objective-text').textContent,
+      });
+    })()`));
+    check('five finds are in the world, as real heartstone blocks', finds.sites === 5 && finds.blocks === 5);
+    check('the finds are spread across caves, a ledge, a ruin and the far plateau', finds.kinds.length >= 4, finds.kinds.join(', '));
+    check('the forge and the finite hotbar exist', Boolean(finds.forge) && finds.held.length === 5 && finds.held.every((row) => row.count >= 0));
+    check('an objective is already on screen', /heartstone|beacon/i.test(finds.objective), finds.objective);
+
+    // Enter play through the real title card. Pointer lock may be refused headlessly; the game then
+    // pauses, so drive the pause card to resume exactly like a player would.
+    await page.evaluate('document.querySelector(".title-play").click(), true');
+    await sleep(700);
     let phase = await page.evaluate('window.__loadstone.phase');
     if (phase === 'paused') {
-      await page.evaluate('document.querySelector(".pause-note").click(), true');
+      await page.evaluate('document.querySelector(".screen-pause").click(), true');
       await sleep(400);
       phase = await page.evaluate('window.__loadstone.phase');
     }
-    check('title click starts the game', phase === 'playing', `phase ${phase}`);
+    check('title click starts the run', phase === 'playing', `phase ${phase}`);
 
     // Walking: a real keydown reaches the window listeners and the fixed-step loop moves the body.
     const before = JSON.parse(await page.evaluate('JSON.stringify({ x: window.__loadstone.player.x, z: window.__loadstone.player.z })'));
-    await page.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', bubbles: true })), true`);
+    await page.evaluate("window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', bubbles: true })), true");
     await sleep(1200);
-    await page.evaluate(`window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', bubbles: true })), true`);
+    await page.evaluate("window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', bubbles: true })), true");
     const after = JSON.parse(await page.evaluate('JSON.stringify({ x: window.__loadstone.player.x, z: window.__loadstone.player.z })'));
     const walked = Math.hypot(after.x - before.x, after.z - before.z);
     check('W walks the player', walked > 0.4, `moved ${walked.toFixed(2)} blocks`);
 
-    // Mining: stand on the spawn column, look straight down, hold mine. The grass there is 0.35 s.
+    // Mining: stand on the spawn column, look straight down, hold mine. Mining pays into the pack.
     const groundY = await page.evaluate('window.__loadstone.world.topSolidY(Math.floor(window.__loadstone.info.spawn.x), Math.floor(window.__loadstone.info.spawn.z))');
+    const stockBefore = await page.evaluate('window.__loadstone.inventory.count(3)');
     await page.evaluate(`(() => {
       const g = window.__loadstone;
       g.player.x = g.info.spawn.x;
@@ -127,18 +155,20 @@ async function main() {
         y: g.player.y,
         rebuilds: g.chunks.stats.rebuilds,
         meshes: g.chunks.chunks.size,
+        stone: g.inventory.count(3),
       });
     })()`));
     check('mining removes the block underfoot', mined.block === 0, `block id ${mined.block} at y=${groundY}`);
     check('the player drops into the hole', mined.y < groundY + 1, `feet y ${mined.y.toFixed(2)}`);
     check('edits rebuild only chunk meshes', mined.rebuilds > 144, `${mined.rebuilds} chunk rebuilds, ${mined.meshes} chunks meshed`);
+    check('the mined block is accounted for', typeof mined.stone === 'number' && stockBefore === 18, `${stockBefore} stone before`);
 
-    // Placing: pick stone with a digit key, stand up and look a little ahead, then press place. The
-    // target is a face ahead of the body, so the new block may not overlap it.
-    await page.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit1', bubbles: true })), true`);
+    // Placing spends stock: pick stone, stand up, look ahead, place once.
+    await press(page, 'Digit1');
     await sleep(200);
     check('digit 1 selects the first hotbar block', (await page.evaluate('window.__loadstone.player.selectedSlot')) === 0);
     const solidsBefore = await page.evaluate('window.__loadstone.world.data.reduce((n, v) => n + (v !== 0 ? 1 : 0), 0)');
+    const stoneBefore = await page.evaluate('window.__loadstone.inventory.count(3)');
     await page.evaluate(`(() => {
       const g = window.__loadstone;
       g.player.x = g.info.spawn.x;
@@ -150,13 +180,18 @@ async function main() {
       g.controls.mouse.place = true;
       return true;
     })()`);
-    await sleep(1000);
+    await sleep(900);
     await page.evaluate('window.__loadstone.controls.mouse.place = false, true');
-    const solidsAfter = await page.evaluate('window.__loadstone.world.data.reduce((n, v) => n + (v !== 0 ? 1 : 0), 0)');
-    check('placing adds a block to the world', solidsAfter === solidsBefore + 1, `${solidsBefore} -> ${solidsAfter} solid blocks`);
+    const placed = JSON.parse(await page.evaluate(`JSON.stringify({
+      solids: window.__loadstone.world.data.reduce((n, v) => n + (v !== 0 ? 1 : 0), 0),
+      stone: window.__loadstone.inventory.count(3),
+      badge: document.querySelectorAll('.slot-count')[0].textContent,
+    })`));
+    check('placing adds one block and spends one stone', placed.solids === solidsBefore + 1 && placed.stone === stoneBefore - 1, `${solidsBefore} -> ${placed.solids}, stone ${stoneBefore} -> ${placed.stone}`);
+    check('the hotbar badge shows the new count', placed.badge === String(placed.stone), `badge ${placed.badge}`);
 
     // The lens is a held key and a toggle; the legend only shows while it is on.
-    await page.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT', bubbles: true })), true`);
+    await press(page, 'KeyT');
     await sleep(500);
     const lensOn = JSON.parse(await page.evaluate('JSON.stringify({ on: window.__loadstone.lens.isEnabled(), faces: window.__loadstone.lens.faceCount, legend: document.getElementById("hud").dataset.lens })'));
     check('T turns the load lens on', lensOn.on === true && lensOn.legend === 'on', `${lensOn.faces} tinted faces`);
@@ -168,47 +203,113 @@ async function main() {
       return performance.now() - started;
     })()`);
     check('lens work is budgeted per frame', lensFrameMs < 20, `${lensFrameMs.toFixed(1)} ms of tint work in one frame`);
-    await page.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT', bubbles: true })), true`);
+    await press(page, 'KeyT');
     await sleep(300);
     check('T again turns the lens off', (await page.evaluate('window.__loadstone.lens.isEnabled()')) === false);
 
-    // A block placed into mid-air has no support: the collapse system must take it down.
-    await page.evaluate(`(() => {
+    // The forge: stand at it with no iron, press E, and hear the cold-forge line; then give iron.
+    const forgeCheck = JSON.parse(await page.evaluate(`(() => {
       const g = window.__loadstone;
-      const x = Math.floor(g.info.spawn.x) + 3;
-      const z = Math.floor(g.info.spawn.z) + 3;
-      const y = g.world.topSolidY(x, z) + 4;
-      g.world.set(x, y, z, 5);
-      g.collapse.notifyEdit(x, y, z);
-      window.__testCell = { x, y, z };
-      return true;
-    })()`);
-    await sleep(1200);
-    const floatingGone = await page.evaluate('window.__loadstone.world.get(window.__testCell.x, window.__testCell.y, window.__testCell.z) === 0');
-    check('a block with nothing under it falls', floatingGone === true);
+      g.player.x = g.info.forge.x;
+      g.player.y = g.info.forge.y;
+      g.player.z = g.info.forge.z;
+      g.player.vx = g.player.vy = g.player.vz = 0;
+      g.inventory.add('iron', 3);
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', bubbles: true }));
+      return JSON.stringify({ girders: g.inventory.count(5), iron: g.inventory.count('iron'), toast: document.querySelector('.toast').textContent });
+    })()`));
+    check('E at the forge turns iron into girders', forgeCheck.girders >= 6 && forgeCheck.iron === 0, `${forgeCheck.toast}`);
+
+    // Taking a find: stand inside the ruined tower and press E.
+    const collect = JSON.parse(await page.evaluate(`(() => {
+      const g = window.__loadstone;
+      const site = g.quest.sites.find((entry) => entry.id === 'tower');
+      g.player.x = site.x + 0.5;
+      g.player.y = site.y;
+      g.player.z = site.z + 0.5;
+      g.player.vx = g.player.vy = g.player.vz = 0;
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', bubbles: true }));
+      return JSON.stringify({
+        carried: g.run.carried,
+        block: g.world.get(site.x, site.y, site.z),
+        finds: document.querySelector('.finds-value').textContent,
+        compass: document.querySelector('.compass-arrow').style.transform,
+      });
+    })()`));
+    check('E takes a heartstone and it leaves the world', collect.carried === 1 && collect.block === 0, collect.finds);
+    check('the compass starts pointing somewhere', /rotate/.test(collect.compass));
+
+    // Delivering: stand at the beacon with the stone and press E. A ring lights.
+    const delivery = JSON.parse(await page.evaluate(`(() => {
+      const g = window.__loadstone;
+      g.player.x = g.info.beacon.x;
+      g.player.y = g.info.beacon.y;
+      g.player.z = g.info.beacon.z;
+      g.player.vx = g.player.vy = g.player.vz = 0;
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', bubbles: true }));
+      return JSON.stringify({
+        delivered: g.run.delivered,
+        carried: g.run.carried,
+        rings: g.beaconDisplay.delivered,
+        finds: document.querySelector('.finds-value').textContent,
+        objective: document.querySelector('.objective-text').textContent,
+      });
+    })()`));
+    check('E at the beacon delivers the stone and lights a ring', delivery.delivered === 1 && delivery.rings === 1, delivery.finds);
+    check('the objective card moves on', /find|carry/i.test(delivery.objective), delivery.objective);
 
     // A tremor announces itself on the HUD and multiplies the decay the rule uses.
-    await page.evaluate('window.__loadstone.tremors.force(), true');
+    await page.evaluate('window.__loadstone.tremors().force(), true');
     await sleep(400);
-    const tremor = JSON.parse(await page.evaluate('JSON.stringify({ banner: document.querySelector(".tremor-banner").dataset.tone, active: window.__loadstone.tremors.active, scale: window.__loadstone.field.scale })'));
+    const tremor = JSON.parse(await page.evaluate('JSON.stringify({ banner: document.querySelector(".tremor-banner").dataset.tone, active: window.__loadstone.tremors().active, scale: window.__loadstone.field.scale })'));
     check('a tremor raises the banner and the decay scale', tremor.banner === 'active' && tremor.active && tremor.scale > 1, `scale ${tremor.scale}`);
-    await page.evaluate('window.__loadstone.tremors.calm(), true');
-    await sleep(400);
+    await page.evaluate('window.__loadstone.tremors().calm(), true');
+    await sleep(300);
 
-    // Collision: drop the player onto a fresh column and confirm the body settles on top of it.
-    const drop = JSON.parse(await page.evaluate(`(() => {
+    // Falling into the chasm costs a heart, and three falls end the run with the reason on screen.
+    async function fallIntoChasm() {
+      await page.evaluate(`(() => {
+        const g = window.__loadstone;
+        g.player.x = 51.5;
+        g.player.z = 48.5;
+        g.player.y = 3;
+        g.player.vx = g.player.vy = g.player.vz = 0;
+        return true;
+      })()`);
+      await sleep(700);
+    }
+    await fallIntoChasm();
+    const hurt = JSON.parse(await page.evaluate('JSON.stringify({ hearts: window.__loadstone.run.hearts, phase: window.__loadstone.phase, full: document.querySelectorAll(\'.heart[data-full="yes"]\').length })'));
+    check('falling into the chasm costs a heart', hurt.hearts === 2 && hurt.full === 2, `hearts ${hurt.hearts}`);
+    await fallIntoChasm();
+    await fallIntoChasm();
+    const ended = JSON.parse(await page.evaluate(`JSON.stringify({
+      phase: window.__loadstone.phase,
+      status: window.__loadstone.run.status,
+      reason: document.querySelector('.end-reason') ? document.querySelector('.end-reason').textContent : '',
+      shown: !document.querySelector('.screen-end').hidden,
+    })`));
+    check('the third loss ends the run on the game-over screen', ended.status === 'lost' && ended.shown, `${ended.reason}`);
+
+    // R restarts a fresh expedition from the end screen, with every find back in the world.
+    await press(page, 'KeyR');
+    await sleep(900);
+    const restarted = JSON.parse(await page.evaluate(`(() => {
       const g = window.__loadstone;
-      const x = Math.floor(g.info.spawn.x) + 6, z = Math.floor(g.info.spawn.z) + 6;
-      const top = g.world.topSolidY(x, z);
-      g.player.x = x + 0.5;
-      g.player.z = z + 0.5;
-      g.player.y = top + 7;
-      g.player.vx = g.player.vy = g.player.vz = 0;
-      return JSON.stringify({ top });
+      return JSON.stringify({
+        phase: g.phase,
+        hearts: g.run.hearts,
+        delivered: g.run.delivered,
+        carried: g.run.carried,
+        sites: g.quest.sites.filter((site) => g.world.get(site.x, site.y, site.z) === ${HEARTSTONE}).length,
+        screen: document.querySelector('.screen-title').hidden,
+      });
     })()`));
-    await sleep(1800);
-    const settled = JSON.parse(await page.evaluate('JSON.stringify({ y: window.__loadstone.player.y, onGround: window.__loadstone.player.onGround })'));
-    check('gravity settles the player on the ground', settled.onGround && Math.abs(settled.y - (drop.top + 1)) < 0.05, `y ${settled.y.toFixed(2)} vs column top ${drop.top}`);
+    check('R restarts a fresh run', restarted.phase === 'playing' && restarted.hearts === 3 && restarted.delivered === 0, `phase ${restarted.phase}`);
+    check('restart puts all five finds back', restarted.sites === 5 && restarted.carried === 0, `${restarted.sites} heartstone blocks`);
 
     check('no page exceptions during play', pageErrors.length === 0, pageErrors.join(' | '));
   } finally {

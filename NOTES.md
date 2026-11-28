@@ -3,78 +3,132 @@
 A first-person 3D voxel sandbox for make.fun's "Make Minecraft (with a twist!)" bounty.
 Twist, on every player-facing screen: **"Nothing floats: every block must hold its own weight."**
 
-Session S1 built the playable foundation; S2 (this session) added the twist simulation, the stability
-lens, collapsing debris, tremors, damage, and the acceptance tests.
+Session S1 built the playable foundation. S2 added the twist simulation: the stability field, the load
+lens, collapsing debris, tremors and damage. S3 (this session) turned it into an expedition with a
+beginning, a middle and an end: five heartstones, finite blocks, a forge, three hearts, game-over and
+victory screens, a restart, a compass, and a bot that proves the valley can actually be won.
 
 Read this file and `AGENT.md` first in any later session.
 
 ## Run it
 
 - Play: `node serve.ts` then open http://localhost:8080 (seed random; `?seed=7` fixes it).
-- Screenshots: `node tools/shoot.mjs title lens collapse depth` — writes `screenshots/1-title.jpg` etc.
-- Browser smoke test: `node tools/smoke.mjs` (walks, mines, places, checks the world holds up at boot).
+- Screenshots: `node tools/shoot.mjs title play gameover victory` — writes `screenshots/1-title.jpg` etc.
+- Browser smoke test: `node tools/smoke.mjs` (plays the goal loop headlessly through real key/mouse events).
 - Simulation tests: `node --test "tests/**/*.test.mjs"` (plain Node, no browser, no three.js).
 - Simulation probe: `node tools/probe-stability.mjs 7` (solve timings, span budgets, collapse frame cost).
-- Hand in: `mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts`, then check `out/dossier.json`.
+- Hand in: `rm -rf out && mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts`, then check `out/dossier.json`.
 
 Controls: click to lock the pointer, WASD walk, Shift sprint, Space jump, mouse look, left click mine,
-right click place, 1–6 or wheel pick a block, **T toggle the stability lens, Q hold to peek at it**,
-R return to spawn.
+right click place, **E take a heartstone / use the forge / deliver at the beacon**, 1–5 or wheel pick a
+block, **T toggle the load lens, Q hold to peek**, **R restart the whole run** (from any screen).
+
+## The run
+
+The valley is split by a chasm. The beacon tower stands on the far plateau; five heartstones are
+scattered around it:
+
+1. **The ruined tower** on the start plateau — walk in, press E. Teaches reach and the pack.
+2. **An ember cave** under the start plateau — teaches mining and ore.
+3. **A chasm ledge** halfway down the wall — the first build that has to hang over air.
+4. **A deep seam** in a far-side cave — the first find that needs a real crossing.
+5. **The far plateau** — within sight of the beacon, so the last stone is a short walk.
+
+Each find must be carried to the beacon and handed over with E. Every delivery lights one ring, raises
+the tremor pressure (bigger decay scale, shorter quiet between quakes) and adds 250 to the score.
+Deliver all five to win.
+
+The pack is finite: start with 18 stone, 8 timber, 6 girders, 2 wayflags and 2 lanterns. Mining natural
+grass/dirt/stone gives stone, bark/timber gives timber, ember ore gives **iron**, and lanterns come back
+whole. Player-laid blocks are recovered when mined. The forge beside the spawn turns **1 iron into 2
+girders** (walk up, press E); that is the only source of girders, so ore is the real bottleneck.
+
+Three hearts. A heart is lost to a chasm fall (drop below y 7.4 near the chasm, or y 0.5 anywhere), a
+debris hit, or a collapse that buries you; the player respawns at the last checkpoint (spawn, or the
+beacon once it is reached). At zero hearts the run ends with a reason, the score, and the best score
+(localStorage `loadstone.best`, in try/catch — no cookies). `R` rebuilds the whole expedition in the
+same valley, from any screen, including the title.
 
 ## Architecture map (all under `game/`; plain static ES modules, no build step)
 
-- `index.html` — canvas, HUD markup (stability bar, lens legend, tremor banner, health, damage flash),
-  styles, one import map (`three` → `./vendor/three.module.min.js`), boot-error banner. No network.
+- `index.html` — canvas, HUD markup (objective card, compass, hearts, score, find pips, hotbar counts,
+  interaction prompt, stability bar, lens legend, tremor banner, toast/tips), all screen cards, styles,
+  one import map (`three` → `./vendor/three.module.min.js`), boot-error banner. No network.
 - `vendor/three.module.min.js` — three.js r160 (MIT), vendored; `vendor/THREE-LICENSE.txt` beside it.
   Never edit either.
-- `src/main.js` — boot, title/playing/paused phases, fixed 1/60 s loop, camera, highlight outline,
-  mining/placing, dirty-chunk mesh updates, stability recompute on edits, collapse → debris/effects/HUD
-  wiring, tremor refresh, lens sync, camera shake, shot staging entry.
-- `src/shots.js` — deterministic `?shot=title|lens|collapse|depth` staging (fixed cameras, world edits:
-  the half-built girder span, the 9-girder + 1-timber lens demo, the collapsing span).
-- `src/sim/rng.js` — seeded PRNG (`createRng`, `hashSeed`), helpers `int/range/between/chance/pick/fork`.
-- `src/sim/noise.js` — hand-written value noise (`createNoise`: `noise2`, `noise3`, `fbm2`, `fbm3`, `ridge2`).
-- `src/sim/blocks.js` — the twelve block kinds (air, grass, dirt, stone, timber, girder, glass, lantern,
-  ore, bedrock, leaf, bark) with colour, hardness, mass, span strength, texture slots; hotbar list.
-- `src/sim/world.js` — 96×64×96 `Uint8Array` voxel storage, get/set, `natural` flag per voxel (set by
-  generation, cleared by player edits), chunk dirty tracking, bounds rules.
+- `src/main.js` — boot, phases (title / playing / paused / won / lost), fixed 1/60 s loop, title
+  fly-over camera, mining/placing against the pack, stability recompute, collapse → debris/effects/HUD,
+  tremor refresh, damage and hearts, E interaction (collect / forge / deliver), void-fall check,
+  beacon rings, compass/objective HUD, best-score storage, restart, shot staging entry.
+- `src/shots.js` — deterministic `?shot=title|play|collapse|gameover|victory` staging. `title` frames the
+  real valley from above with the menu card; `play` stands on the half-built girder span with the lens
+  on; `collapse` folds a timber derrick into dust mid-tremor; `gameover` fills the card from a real lost
+  run; `victory` shows five lit rings and the real breakdown.
+- `src/sim/rng.js` — seeded PRNG, helpers `int/range/between/chance/pick/fork`.
+- `src/sim/noise.js` — hand-written value noise (`noise2`, `noise3`, `fbm2`, `fbm3`, `ridge2`).
+- `src/sim/blocks.js` — 15 block kinds now, including the goal set: `HEARTSTONE=12` (glow, unmineable,
+  mass 300), `FORGE=13`, `FLAG=14` (wayflag). `PLACEABLE_KINDS = [STONE, TIMBER, GIRDER, FLAG, LANTERN]`
+  is the five-slot palette; `IRON` is a pack key, never a block.
+- `src/sim/world.js` — 96×64×96 `Uint8Array` voxel storage, get/set, `natural` flag per voxel, chunk
+  dirty tracking, bounds rules.
 - `src/sim/worldgen.js` — deterministic valley: mountains, levelled plateaus, V-walled chasm with ore
   and crystal seams, caves, ore veins, lantern clusters, trees, beacon tower, spawn cairn.
-- `src/sim/stability.js` — **the twist.** A `Uint8Array` stability field 0..100. Bedrock and y=0 are
-  anchors; every other block loses budget per kind and per direction (`SUPPORT_DECAY`, e.g. timber is
-  cheap above/below but weak sideways, girder the reverse). Natural terrain decays 0 below and at most
-  2 sideways/above, so generated land is one monolithic solid; player blocks obey real span budgets.
-  Solved with a bucket-queue (Dial) flood — ~94 ms for the whole world — plus an incremental
-  `recomputeStability` that only floods changed cells and their dependents. Anything below 1 is
-  unsupported. Exports `predictStability`, `stabilityLabel`, `stabilityVerdict`, `pruneUnsupported`.
-- `src/sim/collapse.js` — turns unsupported blocks into falling debris in budgeted steps (220 blocks per
-  step), gravity for debris, player damage on hits, rubble that only re-places where it would hold and
-  shatters otherwise (no fall/place loops), deterministic per-step stats.
-- `src/sim/tremors.js` — quake schedule (first at 50 s, interval shrinks 4 s to a floor of 18 s, 6 s
-  duration), `tremorBanner`, `force()`/`calm()` flags for shots and tests.
+- `src/sim/stability.js` — **the twist.** A `Uint8Array` stability field 0..100, bedrock and y=0
+  anchored, per-kind/per-direction decay budgets. Balance that makes bridges possible: girder side
+  decay is 5 (a 13-block span survives), natural terrain decays 0 below so generated land is one
+  monolith, and the **vertical (`below`) decay is not multiplied by the tremor scale** — a quake shakes
+  long spans sideways but never weakens the column holding them up. Solved with a bucket (Dial) flood,
+  plus incremental `recomputeStability` for edits. Exports `predictStability`, `stabilityLabel`,
+  `stabilityVerdict`, `pruneUnsupported`.
+- `src/sim/collapse.js` — unsupported blocks become debris in budgeted steps (220/step); debris gravity,
+  player damage, rubble that only settles where it holds; events carry `natural` so a death reads
+  "Struck by falling debris" or "Crushed by your own bridge".
+- `src/sim/tremors.js` — quake schedule (first at 50 s, interval shrinks toward 18 s, 8 s quiet floor),
+  plus `setPressure(level)` from deliveries: `scale = peak + pressure * 0.08` (max 2.6) and shorter
+  quiet. `force()`/`calm()` for shots and tests.
+- `src/sim/inventory.js` — finite stock (`STARTING_STOCK`), `add/spend/count`, mining yields
+  (`NATURAL_YIELDS`), recovery of player blocks, `forgeGirders()` (1 iron → 2 girders), and the
+  hotbar row builder.
+- `src/sim/heartstones.js` — deterministic site planning (ruined tower on a levelled 5×5 footprint with
+  a doorway and a broken corner; cave, ledge, far cave, far plateau), forge placement, reach checks
+  (`COLLECT_RANGE` 3.4, `DELIVER_RANGE` 5.5, `FORGE_RANGE` 3.4), `collectHeartstone`, `atBeacon`,
+  `atForge`, `nextObjective` (nearest uncollected find, else the beacon), `siteSummary`.
+- `src/sim/run.js` — the expedition: 3 hearts, `DEATH_REASONS`, collect/deliver counters, elapsed time,
+  longest span, blocks placed/mined, checkpoint, `loseHeart`, `score` (delivery 250, collect 40, block
+  2, second 3, span block 15, heart lost −120), `scoreBreakdown`, `objectiveText`, `gameOverSummary`.
+- `src/sim/span.js` — `longestSurvivingSpan`: the longest contiguous run of player-laid
+  STONE/TIMBER/GIRDER/FLAG with air beneath, along both horizontal axes; `spanLabel`. Measured at the
+  end of every tremor and at the win, so it only counts spans the valley let stand.
 - `src/sim/raycast.js` — voxel DDA (`raycastVoxel`), returns the hit cell and entered face.
-- `src/sim/player.js` — AABB body, gravity, per-axis swept collision, walk/sprint/jump, eye position,
-  look direction, `health`, respawn helpers.
-- `src/render/chunk-mesher.js` — procedural canvas texture atlas (nearest-filtered, 13 tiles),
-  16³ chunk meshing with hidden-face culling, vertex AO + face shading + per-voxel depth jitter,
-  opaque / translucent glass / unlit glow groups, incremental rebuilds.
-- `src/render/scene.js` — renderer, camera, gradient sky dome shader with sun glow, fog, lights.
-- `src/render/stability-lens.js` — the lens: a separate per-chunk tint overlay with vec4 vertex colours
-  (subtle tint when safe, strong red when failing), rebuilt incrementally with a 6 ms per-frame budget,
-  nearest chunks first; a ghost box and a projected text label for the aimed cell. Shots call
-  `lens.rebuild` synchronously so the tint is complete at capture.
+- `src/sim/player.js` — AABB body, gravity, swept collision, walk/sprint/jump, eye position, look
+  direction, respawn helpers (hearts live in `run.js` now).
+- `src/render/chunk-mesher.js` — procedural canvas atlas (nearest-filtered, **5 columns / 18 tiles**,
+  including heartstone, forge, forge_top, flag and flag_top), 16³ chunk meshing with hidden-face
+  culling, vertex AO, face shading, depth jitter, opaque / glass / glow groups, incremental rebuilds.
+- `src/render/scene.js` — renderer, camera, gradient sky dome with sun glow, fog, lights.
+- `src/render/stability-lens.js` — per-chunk tint overlay (subtle when safe, strong red when failing),
+  incremental with a 6 ms/frame budget, nearest chunks first; ghost box and projected verdict label.
+- `src/render/beacon.js` — the five rings and the light column; `setDelivered(n)` lights rings in order
+  and grows the column; `update(t, tremor)` for the pulse.
 - `src/render/effects.js` — instanced debris mesh, dust points, camera shake, rumble hook.
-- `src/ui/hud.js` — crosshair, mining meter, hotbar, title/pause, hint, twist line, stability readout bar
-  and verdict text (coloured), lens legend, tremor banner, health bar, damage flash.
-- `src/input/controls.js` — pointer lock, mouse look, movement keys, mine/place buttons, hotbar keys,
-  `onToggleLens` (T), `isPeeking()` (Q held).
-- `tests/` — required acceptance tests (`.mjs`, run with plain `node --test`): `helpers.mjs` builds a
-  small world; `stability.test.mjs` covers pillar, cantilever, arch vs slab, mining the base of a
-  column, natural monolith, determinism, and labels.
-- `tools/` — development only, never shipped: `cdp.mjs`, `shoot.mjs`, `smoke.mjs`, `probe-stability.mjs`.
+- `src/ui/hud.js` — crosshair, mining meter, hotbar with live counts (dimmed at zero), objective card,
+  compass, hearts, score, find pips, interaction prompt, toasts, tips, stability readout and verdict,
+  lens legend, tremor banner, damage flash; `setMode('playing'|'paused'|'title'|'won'|'lost'|'shot')`
+  hides the in-game furniture on menus.
+- `src/ui/compass.js` — `createCompass` (a strip that rotates a marker to the target bearing) and
+  `bearingToTarget(player, target)`.
+- `src/ui/screens.js` — title, pause, game-over and victory cards, the pointer-lock refusal note, the
+  controls list, and the score tables; every card carries the twist sentence.
+- `src/input/controls.js` — pointer lock, mouse look, movement, mine/place, hotbar keys,
+  `onToggleLens` (T), `isPeeking()` (Q), `onInteract` (E), `takeRestart()` (R), `onLockRefused`.
+- `tests/` — `helpers.mjs` builds worlds; `stability.test.mjs` covers the load rule; `run.test.mjs`
+  covers inventory, hearts and scoring, the five sites, compass, collection, span measurement, tremor
+  pressure, and the naive-bot win.
+- `tools/` — development only, never shipped: `cdp.mjs`, `shoot.mjs`, `smoke.mjs`,
+  `probe-stability.mjs`, `probe-world.mjs`.
 
 Pure simulation modules (`src/sim/*`) import no three.js and touch no DOM or browser globals, so the
-tests and `tools/probe-stability.mjs` run them in Node.
+tests and probes run them in Node — including the winning bot.
 
 ## Feature checklist
 
@@ -83,8 +137,7 @@ Done (S1):
 - [x] Valley, chasm, plateaus, beacon tower, trees, caves, ore, glowing crystals.
 - [x] Chunked meshing with culling, procedural atlas, vertex AO/shading, glass and glow groups.
 - [x] First-person movement, pointer lock, gravity, AABB collision.
-- [x] Mining (hardness/hold time) and placing (reach, collision, self-overlap guard).
-- [x] Six-slot hotbar, crosshair, mining meter, target outline, title and pause screens.
+- [x] Mining and placing (reach, collision, self-overlap guard), hotbar, crosshair, title/pause.
 - [x] Incremental remeshing from world dirty tracking.
 - [x] Deterministic shot scenes and a 1280×800 JPEG harness under 240 KB.
 - [x] `main.ts` hand-in writes `out/dossier.json`.
@@ -92,76 +145,117 @@ Done (S1):
 Done (S2, the twist):
 - [x] Stability field + per-kind/per-direction decay budgets; bedrock/ground anchors; monolithic
       natural terrain; span budgets for player builds.
-- [x] Full bucket-queue solve and incremental recompute on every mine/place; shoots loose generated
-      stones at boot (`pruneUnsupported`) so the world starts with nothing floating.
-- [x] Cascading collapse into gravity-driven debris with a per-step budget, rubble that only settles
-      where it holds, shatter otherwise; player damage and respawn.
-- [x] Tremors on a shrinking schedule, with a HUD banner and a stronger decay scale while active.
+- [x] Full bucket-queue solve and incremental recompute on every mine/place; loose generated stones are
+      pruned at boot so the world starts with nothing floating.
+- [x] Cascading collapse into gravity-driven debris, rubble that only settles where it holds.
+- [x] Tremors on a shrinking schedule, HUD banner, stronger decay while active.
 - [x] Stability lens (T toggle, Q peek): per-chunk tint, ghost box, projected verdict label.
-- [x] HUD stability readout with verdict colours, lens legend, health bar, damage flash.
-- [x] Shot scenes `lens` and `collapse`; four hand-in screenshots (title, lens, collapse, depth).
-- [x] Acceptance tests in `tests/` plus a Node probe and 18 browser smoke checks.
+- [x] HUD stability readout, lens legend, damage flash.
+- [x] Shot scenes `lens` and `collapse`; acceptance tests, probe, browser smoke test.
+
+Done (S3, the expedition):
+- [x] Five deterministic heartstone sites on real rock (ruined tower, cave, chasm ledge, far cave, far
+      plateau) plus a forge by the spawn; each find is a real voxel, unmineable, glowing.
+- [x] Finite pack with counts on the hotbar; mining yields, ore → iron, forge → girders.
+- [x] E interaction: collect, forge, deliver; prompts and toasts for each.
+- [x] Three hearts, death reasons, checkpoint respawn, chasm-fall detection.
+- [x] Beacon display: five rings and a column that light up per delivery.
+- [x] Compass and objective card: nearest uncollected find, then the beacon.
+- [x] Tremor pressure that rises with each delivery.
+- [x] Score, score breakdown, best score in localStorage (try/catch), run timer.
+- [x] Title (real fly-over), pause with controls, game-over and victory screens, pointer-lock fallback.
+- [x] R restarts the whole run from any screen in the same valley.
+- [x] Shot scenes `title`, `play`, `collapse`, `gameover`, `victory`; four hand-in screenshots.
+- [x] Naive-bot Node test that mines, forges, bridges the chasm, takes five finds and wins.
+- [x] Browser smoke test driving the real key/mouse path through the whole loop.
 
 Todo (next sessions):
-- [ ] A build goal across the chasm (reach and light the beacon) with a win state.
-- [ ] Sounds (own, generated with WebAudio), mining particles, block-drop animation.
-- [ ] Save/undo, block inventory counts instead of an infinite palette, ore collection.
+- [ ] Sounds (generated with WebAudio), mining particles, block-drop animation.
+- [ ] Save/undo and a run-history screen; a real difficulty curve beyond the naive bot.
 - [ ] Faster tremor re-solve (the ~70 ms hitch) and a cheaper lens on large edits.
+- [ ] Mobile/touch controls (desktop browser is the target today).
+
+## Balance and design notes
+
+- **Why bridges work now.** S2's girder side decay of 8 made any span longer than about 9 blocks fall
+  on its own; the chasm is 13 wide. Girder side decay is now 5, and the vertical decay term is not
+  scaled by tremors, so a column never shakes itself apart from underneath. A 13-girder deck at y=27
+  passes both a calm solve and a late-run tremor solve (`scale 2.2 + 0.4`) with zero unsupported cells.
+- **Tremor pressure** adds `0.08 × delivered` to the peak decay scale (cap 2.6) and shortens the quiet
+  window (floor 8 s). The fifth delivery therefore has to be carried over a bridge that has already
+  survived four stronger quakes — the twist gets harder exactly as the goal gets closer.
+- **Scoring** rewards the twist itself: every surviving bridge block is worth 15, more than seven times
+  a placed block, so a long span that stands is the best thing a run can do. Lost hearts cost 120.
+- **The pack** starts at 18 stone / 8 timber / 6 girders: enough to learn the rules and fail once, not
+  enough to bridge the chasm. One ore is worth exactly one girders-pair, so the crossing is paid for by
+  mining, not by hoarding the starting stock.
+- **The bot is deliberately naive**: it knows the sites and teleports its feet between them, but every
+  world edit, load solve, inventory spend and run transition is the real module. It proves the valley is
+  winnable under the real rules; it does not prove it is walkable. That is what the smoke test and a
+  human are for.
 
 ## Known bugs / limitations
 
-- A tremor forces a full stability re-solve, which costs ~70 ms — a visible hitch at the first tremor
-  and after each collapse burst. The incremental path is fine for mining/placing.
-- The lens tints chunks within a 40-block radius of the player and rebuilds on a 6 ms/frame budget, so
-  distant or just-edited terrain can lag a frame or two behind the truth.
-- Debris is capped at 480 instances; a larger collapse recycles old debris, so the dust trails can look
+- A tremor forces a full stability re-solve (~70 ms), a visible hitch at the first tremor and after
+  collapse bursts. The incremental path is fine for mining/placing.
+- The lens tints chunks within a 40-block radius and rebuilds on a 6 ms/frame budget, so distant or
+  just-edited terrain can lag a frame or two behind the truth.
+- Debris is capped at 480 instances; larger collapses recycle old debris, so dust trails can look
   thinner than the amount that actually fell.
-- `pruneUnsupported` deletes loose generated stones at boot (26 in seed 7). The world is then stable,
-  but the terrain is slightly different from what `worldgen` alone produces.
-- An "arch" is simulated as stepped voxels with filled spandrels, not true curved arches, so a wide arch
-  needs the same budget as a filled slab of the same height.
-- No inventory: the six hotbar blocks are unlimited; mined ore only leaves a hole.
-- No shadows or SSAO; depth reads from vertex AO and per-voxel shading only.
-- Pointer lock can be refused (headless or after Esc); the game then shows paused and the smoke test
-  drives the pause overlay to continue.
+- `pruneUnsupported` deletes loose generated stones at boot (26 in seed 7), so the terrain is slightly
+  different from raw `worldgen` output.
+- An "arch" is simulated as stepped voxels with filled spandrels, not a true curved arch.
 - No auto step-up: a one-block ledge needs a jump.
-- Audio deferred; no mobile/touch controls (desktop browser is the target).
+- The bot has no pathfinding — it teleports to sites and builds a straight deck. A human route over the
+  ledge and down into the far cave is not machine-verified.
+- Pointer-lock refusal (headless, or after Esc) shows the fallback note; the smoke test drives the pause
+  overlay rather than a real lock. The fallback note itself is not exercised headlessly.
+- Audio deferred; no shadows/SSAO; no mobile/touch controls.
 
 ## QA log
 
 S1:
 - `node tools/probe-world.mjs 7` — generation 76–84 ms; spawn (22.5, 31, 48.5) on solid grass; chasm
   profile and far rim as designed; drop test settles at y≈31.01.
-- `node tools/smoke.mjs` — all checks pass in headless Chrome (walk 5.70 blocks, mining, 152 chunk
-  rebuilds after edits, placing, gravity).
+- `node tools/smoke.mjs` — walk, mining, 152 chunk rebuilds after edits, placing, gravity.
 - `node tools/shoot.mjs title play depth` — three real renders, 1280×800, ≤ 240 KB.
-- `mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts` — `out/dossier.json` (schema
-  makefun/dossier/v1, 14 sources, 3 images).
-- Constraint checks: one import map, no remote URLs in `game/`, `src/sim/*` free of three.js/DOM,
+- `mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts` — `out/dossier.json` (14 sources, 3 images).
+- Constraints: one import map, no remote URLs in `game/`, `src/sim/*` free of three.js/DOM,
   `vendor/makefun-game.ts` untouched.
 
-S2 (this session):
-- `node --test "tests/**/*.test.mjs"` — 8/8 pass: bedrock pillar stands; a 12-block timber cantilever
-  loses support and falls; a girder cantilever holds; a stepped arch holds where a flat timber slab
-  fails; mining a column's base drops everything above it; generated terrain is one monolith (no block
-  below 100 after one solve); the solve is deterministic across runs; labels map ranges correctly.
-- `node tools/probe-stability.mjs 7` — calm full solve 93.5 ms (284k queue visits), tremor-scale solve
-  70.6 ms, zero unsupported blocks after `pruneUnsupported` (26 pruned), timber span fell at 18 blocks,
-  worst measured collapse frame 2.21 ms.
-- `node tools/smoke.mjs` — 18/18 checks pass, including "nothing floats at boot" (284,039 solid voxels,
-  26 pruned), lens toggle (21,609 tinted faces), budgeted lens frame 6.5 ms, a deliberately placed
-  floating block falls on its own, and the tremor banner appears with decay scale 2.2.
-- `node tools/shoot.mjs title lens collapse depth` — four real renders, each exactly 1280×800 and under
-  240 KB (title 226.0, lens 190.6, collapse 229.4, depth 192.0 KiB). Reviewed by eye: the collapse shot
-  shows the girder span folding into dust mid-tremor, the lens shot tints the girders and shows the
-  timber span in red with its verdict label.
-- `mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts` — `out/dossier.json` written (schema
-  makefun/dossier/v1, 4 images, source list updated for the new modules and tests).
+S2:
+- `node --test "tests/**/*.test.mjs"` — 8/8: pillar stands; 12-block timber cantilever falls; girder
+  cantilever holds; stepped arch holds where a flat slab fails; mining a column drops everything above;
+  generated terrain is one monolith; solve is deterministic; labels map ranges.
+- `node tools/probe-stability.mjs 7` — calm full solve 93.5 ms (284k visits), tremor-scale solve 70.6 ms,
+  zero unsupported after `pruneUnsupported` (26 pruned), timber span fell at 18 blocks, worst collapse
+  frame 2.21 ms.
+- `node tools/smoke.mjs` — 18/18 checks, including "nothing floats at boot", lens 21,609 tinted faces,
+  6.5 ms lens frame, a placed floating block falls, tremor banner with decay scale 2.2.
+- Four shots (title 226.0, lens 190.6, collapse 229.4, depth 192.0 KiB), reviewed by eye.
+
+S3 (this session):
+- `node --test "tests/**/*.test.mjs"` — 16/16: 8 load-rule tests plus 8 goal-loop tests (finite pack and
+  forge economy; three hearts and scoring; exactly five finds on real rock; compass to nearest find then
+  beacon; reach-based collection; span measured over air; pressure climbing per delivery; **naive bot
+  mines, forges a 13-girder deck at y=27, takes all five finds and lights the beacon**).
+- `node tools/smoke.mjs` — 32/32 checks through the real page: title and twist line, five finds and the
+  forge present, mining and placing decrement/increment the pack, hotbar counts, lens 21,813 faces in
+  6.8 ms, E collects / forges / delivers, tremor scale 2.28 after deliveries, three chasm falls end the
+  run with the reason on the game-over card, and R restarts with a fresh pack, hearts and unlit beacon.
+- `node tools/shoot.mjs title play gameover victory` — four real renders, each exactly 1280×800 and under
+  240 KB (title 235.5, play 199.3, gameover 182.2, victory 138.7 KiB). Reviewed by eye: title shows the
+  gorge, ruins and forge from above under the menu card; play is a side-on girder span with the lens
+  legend; gameover puts the "Fell into the chasm" card over the gap with two rings lit; victory shows the
+  five-ring breakdown card with the lit tower to its right.
+- `rm -rf out && mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts` — `out/dossier.json` written
+  (schema makefun/dossier/v1, 4 images, sources covering the new modules and `tests/run.test.mjs`).
 - Constraint checks re-run: one import map, no `http(s)://`, CDN, `@import` or `url()` in `game/`,
   `src/sim/*` imports no three.js and touches no DOM, `vendor/makefun-game.ts` unmodified.
 
 ## Next steps
 
-1. Make crossing the chasm the goal: light the far beacon; a stable build is the only way over.
-2. Kill the tremor hitch by spreading a full re-solve over frames (or an incremental scale pass).
-3. Add mining particles, generated place/mine sounds, and a build/undo affordance; refresh the shots.
+1. Kill the tremor hitch: spread a full re-solve over frames, or make the scale pass incremental.
+2. Add generated mining/placing/collapse sounds and mining particles; refresh the shots with them.
+3. Give the run a difficulty beyond the naive bot: a seventh find, moving hazard, or a second beacon
+   that demands a longer span — then extend the bot test to cover it.

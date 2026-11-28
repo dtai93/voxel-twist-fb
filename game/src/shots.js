@@ -66,13 +66,11 @@ function buildBridgeStubs(world) {
  */
 export function frameTitleView(camera, world, time = 0) {
   const lip = findLip(world, CHASM_SHOT_Z, CHASM_CENTER_X, -1);
-  const sway = Math.sin(time * 0.22) * 0.9;
-  const from = {
-    x: CHASM_CENTER_X - 21 + sway,
-    y: lip.top + 19 + Math.sin(time * 0.3) * 1.2,
-    z: CHASM_SHOT_Z - 24,
-  };
-  const to = { x: CHASM_CENTER_X + 18, y: lip.top - 2, z: CHASM_SHOT_Z + 6 };
+  const sway = Math.sin(time * 0.22) * 1.2;
+  // Above the gorge looking down its length: the canyon cuts the frame, the far beacon sits beyond
+  // it, and the fly-over drifts just enough to feel alive behind the title card.
+  const from = { x: CHASM_CENTER_X - 3 + sway, y: lip.top + 14 + Math.sin(time * 0.3) * 1.1, z: CHASM_SHOT_Z - 17 };
+  const to = { x: CHASM_CENTER_X + 3, y: lip.top - 11, z: CHASM_SHOT_Z + 34 };
   aimCamera(camera, from, to);
 }
 
@@ -146,12 +144,12 @@ function stagePlayShot(context) {
   const ghostValue = predictStability(field, ghostCell.x, ghostCell.y, ghostCell.z, GIRDER);
 
   placePlayer(player, camera, bridge.startLipX + 2.5, deck + 1, CHASM_SHOT_Z + 0.5, -1.62, -0.18, 2);
-  // A side-on view over the gorge: the span crosses the frame and the weak timber end sits where
-  // the red tint and its verdict label both read.
+  // A side-on view over the gorge: the span crosses the frame, the weak timber end sits where the
+  // red tint reads, and the far beacon is visible past the gap the player still has to bridge.
   aimCamera(
     camera,
-    { x: bridge.startLipX + 3.5, y: deck + 3.6, z: CHASM_SHOT_Z - 7 },
-    { x: bridge.startLipX + 5.5, y: deck + 0.2, z: CHASM_SHOT_Z },
+    { x: bridge.startLipX + 3.5, y: deck + 3.8, z: CHASM_SHOT_Z - 9 },
+    { x: bridge.startLipX + 7.5, y: deck + 0.4, z: CHASM_SHOT_Z - 1 },
   );
   hud.setSlot(2);
 
@@ -178,7 +176,9 @@ function stagePlayShot(context) {
   aimCompass(hud, player, { ...site, label: site.kind === 'beacon' ? 'The Beacon' : site.label, kind: site.kind });
 
   lens.setEnabled(true, camera);
-  lens.setGhost(ghostCell, ghostValue);
+  // No ghost box in this shot: the camera looks along the span, and the tint, the readout and the
+  // legend already tell the story without a label clipped at the frame edge.
+  lens.setGhost(null, 0);
   lens.rebuild(camera.position);
   lens.update(0, camera);
   hud.setLensActive(true);
@@ -243,7 +243,7 @@ function stageCollapseShot({ world, player, hud, camera, screens, info, lens, fi
   dressHud(hud, run, inventory, quest);
   hud.setTremor({ text: 'TREMOR — hold on', tone: 'active' });
   hud.setStability(null);
-  hud.setPrompt('E — take the heartstone');
+  hud.setPrompt(null);
   beaconDisplay.setDelivered(run.delivered);
   hud.compass.setTarget(null);
   screens.setScreen(null);
@@ -278,8 +278,8 @@ function stageGameOverShot({ world, player, hud, camera, screens, run, inventory
   placePlayer(player, camera, lip.x - 6, lip.top + 1, CHASM_SHOT_Z + 7, -2.1, -0.12, 2);
   aimCamera(
     camera,
-    { x: lip.x - 5, y: lip.top + 9, z: CHASM_SHOT_Z + 13 },
-    { x: lip.x + 3, y: lip.top - 2, z: CHASM_SHOT_Z - 2 },
+    { x: CHASM_CENTER_X - 9, y: lip.top + 12, z: CHASM_SHOT_Z + 20 },
+    { x: CHASM_CENTER_X + 6, y: lip.top - 8, z: CHASM_SHOT_Z - 6 },
   );
 
   hud.setMode('lost');
@@ -314,10 +314,11 @@ function stageVictoryShot({ world, player, hud, camera, screens, run, inventory,
 
   const beacon = info.beacon;
   placePlayer(player, camera, beacon.x - 6.5, beacon.y + 1, beacon.z + 8.5, -2.5, 0.12, 4);
+  // Low and to the south west, so the five lit rings stand clear of the breakdown card.
   aimCamera(
     camera,
-    { x: beacon.x - 9, y: beacon.y + 9, z: beacon.z + 12 },
-    { x: beacon.x, y: beacon.y + 5, z: beacon.z },
+    { x: beacon.x - 8, y: beacon.y + 6, z: beacon.z + 10 },
+    { x: beacon.x - 3, y: beacon.y + 4, z: beacon.z - 9 },
   );
 
   hud.setMode('won');

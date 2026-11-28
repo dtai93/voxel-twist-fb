@@ -327,6 +327,7 @@ function endRun(result, reason) {
     screens.setGameOver({ ...summary, score: summary.score, best: bestScore, collected: run.collected });
   }
   setPhase(result);
+  screens.setScreen(result === 'won' ? 'victory' : 'gameover');
   if (document.pointerLockElement === canvas) document.exitPointerLock();
   hud.showToast(result === 'won' ? 'The beacon burns.' : reason, result === 'won' ? 'good' : 'bad');
 }
