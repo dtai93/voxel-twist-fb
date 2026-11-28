@@ -4,20 +4,27 @@ A first-person 3D voxel sandbox for make.fun's "Make Minecraft (with a twist!)" 
 Twist, on every player-facing screen: **"Nothing floats: every block must hold its own weight."**
 
 Session S1 built the playable foundation. S2 added the twist simulation: the stability field, the load
-lens, collapsing debris, tremors and damage. S3 (this session) turned it into an expedition with a
-beginning, a middle and an end: five heartstones, finite blocks, a forge, three hearts, game-over and
-victory screens, a restart, a compass, and a bot that proves the valley can actually be won.
+lens, collapsing debris, tremors and damage. S3 turned it into an expedition with a beginning, a
+middle and an end: five heartstones, finite blocks, a forge, three hearts, game-over and victory
+screens, a restart, a compass, and a bot that proves the valley can actually be won. S4 (this session)
+is the v1 art and submission pass: four judge-facing renders, the bounty README, a checked and
+deterministic hand-in, and a local script for the judge's static gates.
 
 Read this file and `AGENT.md` first in any later session.
 
 ## Run it
 
 - Play: `node serve.ts` then open http://localhost:8080 (seed random; `?seed=7` fixes it).
-- Screenshots: `node tools/shoot.mjs title play gameover victory` — writes `screenshots/1-title.jpg` etc.
+- Screenshots: `node tools/shoot.mjs title lens collapse victory` — writes `screenshots/1-title.jpg` etc.
+  A single scene can be re-shot (`node tools/shoot.mjs lens`); the filename comes from the scene, not
+  the argument order.
 - Browser smoke test: `node tools/smoke.mjs` (plays the goal loop headlessly through real key/mouse events).
 - Simulation tests: `node --test "tests/**/*.test.mjs"` (plain Node, no browser, no three.js).
 - Simulation probe: `node tools/probe-stability.mjs 7` (solve timings, span budgets, collapse frame cost).
+- Gate self-check: `node tools/gate-check.mjs` (symlinks, file cap, URLs, imports, one import map).
 - Hand in: `rm -rf out && mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts`, then check `out/dossier.json`.
+- Bounty README: `README.md` is the official make.fun template filled in; its three badge lines are
+  kept verbatim.
 
 Controls: click to lock the pointer, WASD walk, Shift sprint, Space jump, mouse look, left click mine,
 right click place, **E take a heartstone / use the forge / deliver at the beacon**, 1–5 or wheel pick a
@@ -60,10 +67,13 @@ same valley, from any screen, including the title.
   fly-over camera, mining/placing against the pack, stability recompute, collapse → debris/effects/HUD,
   tremor refresh, damage and hearts, E interaction (collect / forge / deliver), void-fall check,
   beacon rings, compass/objective HUD, best-score storage, restart, shot staging entry.
-- `src/shots.js` — deterministic `?shot=title|play|collapse|gameover|victory` staging. `title` frames the
-  real valley from above with the menu card; `play` stands on the half-built girder span with the lens
-  on; `collapse` folds a timber derrick into dust mid-tremor; `gameover` fills the card from a real lost
-  run; `victory` shows five lit rings and the real breakdown.
+- `src/shots.js` — deterministic `?shot=title|lens|collapse|gameover|victory` staging. `title` frames
+  the valley from above with the huge menu card; `lens` stands on a three-wide girder walk whose
+  timbers fail over open air, lens on and a red ghost verdict; `collapse` folds a timber derrick into
+  dust mid-tremor with a held damage vignette; `gameover` fills the card from a real lost run;
+  `victory` builds a stone-masonry bridge (one broad segmental arch with a stepped soffit, lanterns
+  tracing the ring) beside the lit beacon and shows the real breakdown. Only title/lens/collapse/
+  victory are handed in.
 - `src/sim/rng.js` — seeded PRNG, helpers `int/range/between/chance/pick/fork`.
 - `src/sim/noise.js` — hand-written value noise (`noise2`, `noise3`, `fbm2`, `fbm3`, `ridge2`).
 - `src/sim/blocks.js` — 15 block kinds now, including the goal set: `HEARTSTONE=12` (glow, unmineable,
@@ -105,7 +115,9 @@ same valley, from any screen, including the title.
 - `src/render/chunk-mesher.js` — procedural canvas atlas (nearest-filtered, **5 columns / 18 tiles**,
   including heartstone, forge, forge_top, flag and flag_top), 16³ chunk meshing with hidden-face
   culling, vertex AO, face shading, depth jitter, opaque / glass / glow groups, incremental rebuilds.
-- `src/render/scene.js` — renderer, camera, gradient sky dome with sun glow, fog, lights.
+- `src/render/scene.js` — renderer, camera, gradient sky dome with sun glow, fog, and four lights
+  (hemisphere, sun, a warm west counter-light, and a soft south bounce so shaded south-facing stone
+  does not go black).
 - `src/render/stability-lens.js` — per-chunk tint overlay (subtle when safe, strong red when failing),
   incremental with a 6 ms/frame budget, nearest chunks first; ghost box and projected verdict label.
 - `src/render/beacon.js` — the five rings and the light column; `setDelivered(n)` lights rings in order
@@ -113,8 +125,8 @@ same valley, from any screen, including the title.
 - `src/render/effects.js` — instanced debris mesh, dust points, camera shake, rumble hook.
 - `src/ui/hud.js` — crosshair, mining meter, hotbar with live counts (dimmed at zero), objective card,
   compass, hearts, score, find pips, interaction prompt, toasts, tips, stability readout and verdict,
-  lens legend, tremor banner, damage flash; `setMode('playing'|'paused'|'title'|'won'|'lost'|'shot')`
-  hides the in-game furniture on menus.
+  lens legend, tremor banner, damage flash and a held-vignette hook for staged shots;
+  `setMode('playing'|'paused'|'title'|'won'|'lost'|'shot')` hides the in-game furniture on menus.
 - `src/ui/compass.js` — `createCompass` (a strip that rotates a marker to the target bearing) and
   `bearingToTarget(player, target)`.
 - `src/ui/screens.js` — title, pause, game-over and victory cards, the pointer-lock refusal note, the
@@ -125,7 +137,12 @@ same valley, from any screen, including the title.
   covers inventory, hearts and scoring, the five sites, compass, collection, span measurement, tremor
   pressure, and the naive-bot win.
 - `tools/` — development only, never shipped: `cdp.mjs`, `shoot.mjs`, `smoke.mjs`,
-  `probe-stability.mjs`, `probe-world.mjs`.
+  `probe-stability.mjs`, `probe-world.mjs`, and `gate-check.mjs` (the judge's static gates).
+- `main.ts` — the deterministic hand-in: checks `game/index.html` and 3–4 screenshots (each under
+  240 KiB), clears stale copies in the output directory, copies `game/` and `screenshots/`, and writes
+  `dossier.json` with the vendored builder.
+- `README.md` — the bounty template filled in (badges verbatim, two-sentence description, play and
+  dossier commands).
 
 Pure simulation modules (`src/sim/*`) import no three.js and touch no DOM or browser globals, so the
 tests and probes run them in Node — including the winning bot.
@@ -165,9 +182,21 @@ Done (S3, the expedition):
 - [x] Score, score breakdown, best score in localStorage (try/catch), run timer.
 - [x] Title (real fly-over), pause with controls, game-over and victory screens, pointer-lock fallback.
 - [x] R restarts the whole run from any screen in the same valley.
-- [x] Shot scenes `title`, `play`, `collapse`, `gameover`, `victory`; four hand-in screenshots.
+- [x] Shot scenes `title`, `lens` (alias `play`), `collapse`, `gameover`, `victory`; four hand-in
+      screenshots at the time, art-directed again in S4.
 - [x] Naive-bot Node test that mines, forges, bridges the chasm, takes five finds and wins.
 - [x] Browser smoke test driving the real key/mouse path through the whole loop.
+
+Done (S4, v1 art and submission):
+- [x] Four judge-facing renders (`1-title`, `2-lens`, `3-collapse`, `4-victory`): a huge LOADSTONE
+      title over the real fly-over, a first-person lens build with a red ghost verdict, a held damage
+      vignette under a tremor, and a lit stone arch bridge with the victory breakdown.
+- [x] Styled the projected lens label (it was unstyled and clipped), widened the lens span, added a
+      south bounce light, and fixed screenshot filenames so single-scene re-shoots stay in order.
+- [x] Bounty README from the official template, badges unchanged.
+- [x] `main.ts` input checks, stale-output cleanup, and a verified byte-identical repeat hand-in.
+- [x] `tools/gate-check.mjs`: no symlinks, 28 files, no external references from our code, every
+      import resolves inside `game/`, exactly one import map.
 
 Todo (next sessions):
 - [ ] Sounds (generated with WebAudio), mining particles, block-drop animation.
@@ -206,6 +235,11 @@ Todo (next sessions):
   different from raw `worldgen` output.
 - An "arch" is simulated as stepped voxels with filled spandrels, not a true curved arch.
 - No auto step-up: a one-block ledge needs a jump.
+- Vendored three.js carries an XHTML namespace constant and a deprecation-warning link containing
+  `http(s)://`. Neither is fetched; the namespace cannot be rewritten without editing the library.
+  `gate-check.mjs` reports them as notes and still fails on any external reference from our code.
+- The staged victory bridge is world geometry built by the shot code, not the player's actual span;
+  it is there to frame the win, and the score card's longest-span number is still the run's own.
 - The bot has no pathfinding — it teleports to sites and builds a straight deck. A human route over the
   ledge and down into the far cave is not machine-verified.
 - Pointer-lock refusal (headless, or after Esc) shows the fallback note; the smoke test drives the pause
@@ -234,7 +268,7 @@ S2:
   6.5 ms lens frame, a placed floating block falls, tremor banner with decay scale 2.2.
 - Four shots (title 226.0, lens 190.6, collapse 229.4, depth 192.0 KiB), reviewed by eye.
 
-S3 (this session):
+S3:
 - `node --test "tests/**/*.test.mjs"` — 16/16: 8 load-rule tests plus 8 goal-loop tests (finite pack and
   forge economy; three hearts and scoring; exactly five finds on real rock; compass to nearest find then
   beacon; reach-based collection; span measured over air; pressure climbing per delivery; **naive bot
@@ -250,8 +284,30 @@ S3 (this session):
   five-ring breakdown card with the lit tower to its right.
 - `rm -rf out && mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts` — `out/dossier.json` written
   (schema makefun/dossier/v1, 4 images, sources covering the new modules and `tests/run.test.mjs`).
-- Constraint checks re-run: one import map, no `http(s)://`, CDN, `@import` or `url()` in `game/`,
-  `src/sim/*` imports no three.js and touches no DOM, `vendor/makefun-game.ts` unmodified.
+- Constraint checks re-run: one import map, no external references from our code, no CDN, `@import`
+  or `url()` in `game/`, `src/sim/*` imports no three.js and touches no DOM, `vendor/makefun-game.ts`
+  unmodified.
+
+S4 (this session):
+- `node tools/shoot.mjs title lens collapse victory` — four real renders, exactly 1280×800 and under
+  240 KB (title 217.7, lens 186.8, collapse 204.2, victory 174.0 KiB). Reviewed by eye at full size: the
+  title is ~148 px and stays legible shrunk to 768×480; the lens frame shows the three-wide span, the
+  green-to-red tip, the red ghost label, hearts 2, finds 2/5, the tremor countdown, objective and
+  crosshair; collapse has debris, dust, the TREMOR banner, one heart and a clear red vignette; victory
+  has the lit beacon, the lantern-traced stone arch and the breakdown with "Press R to play again".
+- `node --test "tests/**/*.test.mjs"` — 16/16 again after the S4 render and lens-tint changes.
+- `node tools/smoke.mjs` — 32/32 again; no page exceptions, forge, collect, deliver, tremor, falls,
+  game over and restart all still pass.
+- `node tools/gate-check.mjs` — pass: `game/` 28 files, 0 symlinks, 1 import map entry, every import
+  resolves inside `game/`, no network API or external URL in our code. One note: vendored three.js has
+  two non-fetching URL strings (XHTML namespace, deprecation link).
+- `rm -rf out && mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts` twice — every output file
+  matches byte for byte (`diff` of sha256 lists empty); `dossier.json` is schema makefun/dossier/v1,
+  4 images, cover 0, 163,792 text bytes (under the 163,840 cap).
+- README checked against the fetched template: title, three badge lines verbatim, two-sentence
+  description, `node serve.ts` + localhost:8080, and the dossier command.
+- Constraints: `vendor/makefun-game.ts` untouched; `main.ts` deterministic and copy-only; screenshots
+  are unedited harness captures.
 
 ## Next steps
 
