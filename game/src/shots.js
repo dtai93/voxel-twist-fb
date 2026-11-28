@@ -134,20 +134,24 @@ function stageLensShot(context) {
   const deck = bridge.startLipY;
   const z = CHASM_SHOT_Z;
 
-  // Seven girders carry the walk, then three timbers hang off the end over open air: the tint runs
-  // green to red at the tip, and the ghost of one more timber is predicted to fall.
-  for (let i = 1; i <= 7; i += 1) world.set(bridge.startLipX + i, deck, z, GIRDER);
-  for (let i = 8; i <= 10; i += 1) world.set(bridge.startLipX + i, deck, z, TIMBER);
-  world.set(bridge.startLipX + 3, deck + 1, z + 2, LANTERN);
+  // Seven girders carry a three-wide walk, then three timbers hang off the end over open air: the
+  // tint runs green to red at the tip, and the ghost of one more timber is predicted to fall.
+  for (let i = 1; i <= 7; i += 1) {
+    for (let zz = z - 1; zz <= z + 1; zz += 1) world.set(bridge.startLipX + i, deck, zz, GIRDER);
+  }
+  for (let i = 8; i <= 10; i += 1) {
+    for (let zz = z - 1; zz <= z + 1; zz += 1) world.set(bridge.startLipX + i, deck, zz, TIMBER);
+  }
+  world.set(bridge.startLipX + 3, deck + 1, z + 1, LANTERN);
 
   computeAllStability(field, { scale: 1 });
   const weakValue = stabilityAt(field, bridge.startLipX + 10, deck, z);
   const ghostCell = { x: bridge.startLipX + 11, y: deck, z };
   const ghostValue = predictStability(field, ghostCell.x, ghostCell.y, ghostCell.z, TIMBER);
 
-  // Stand on the second girder and look a little off the span's line, so the chasm's depth fills the
-  // left of the frame and the failing timber tip and its red ghost sit clear on the right.
-  placePlayer(player, camera, bridge.startLipX + 3.5, deck + 1, z + 0.5, -1.47, -0.22, 1);
+  // Stand on the second girder and look over the right edge of the deck, so the chasm's depth fills
+  // the frame and the failing timber tip and its red ghost sit clear ahead.
+  placePlayer(player, camera, bridge.startLipX + 3.5, deck + 1, z + 0.5, -1.3, -0.28, 1);
   hud.setSlot(1);
 
   run.hearts = 2;
