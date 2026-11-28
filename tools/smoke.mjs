@@ -70,6 +70,19 @@ async function main() {
     check('starts on the title screen', (await page.evaluate('window.__loadstone.phase')) === 'title');
     check('no page exceptions on boot', pageErrors.length === 0, pageErrors.join(' | '));
 
+    const looseness = JSON.parse(await page.evaluate(`(() => {
+      const g = window.__loadstone;
+      let unsupported = 0;
+      let solid = 0;
+      for (let i = 0; i < g.world.data.length; i += 1) {
+        if (g.world.data[i] === 0) continue;
+        solid += 1;
+        if (g.field.values[i] < 1) unsupported += 1;
+      }
+      return JSON.stringify({ unsupported, solid, pruned: g.prunedLooseBlocks });
+    })()`));
+    check('nothing floats at boot', looseness.unsupported === 0, `${looseness.solid} solid blocks, ${looseness.pruned} pruned loose stones`);
+
     // Enter play: the title click handler is the real entry point. Pointer lock may not be granted
     // headlessly, so if that leaves the game paused, click the pause note to resume.
     await page.evaluate('document.querySelector(".title-screen").click(), true');
@@ -141,6 +154,45 @@ async function main() {
     await page.evaluate('window.__loadstone.controls.mouse.place = false, true');
     const solidsAfter = await page.evaluate('window.__loadstone.world.data.reduce((n, v) => n + (v !== 0 ? 1 : 0), 0)');
     check('placing adds a block to the world', solidsAfter === solidsBefore + 1, `${solidsBefore} -> ${solidsAfter} solid blocks`);
+
+    // The lens is a held key and a toggle; the legend only shows while it is on.
+    await page.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT', bubbles: true })), true`);
+    await sleep(500);
+    const lensOn = JSON.parse(await page.evaluate('JSON.stringify({ on: window.__loadstone.lens.isEnabled(), faces: window.__loadstone.lens.faceCount, legend: document.getElementById("hud").dataset.lens })'));
+    check('T turns the load lens on', lensOn.on === true && lensOn.legend === 'on', `${lensOn.faces} tinted faces`);
+    const lensMs = await page.evaluate(`(() => {
+      const g = window.__loadstone;
+      const started = performance.now();
+      g.lens.rebuild(g.camera.position);
+      return performance.now() - started;
+    })()`);
+    check('the lens rebuild stays interactive', lensMs < 60, `${lensMs.toFixed(1)} ms for the tint near the camera`);
+    await page.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT', bubbles: true })), true`);
+    await sleep(300);
+    check('T again turns the lens off', (await page.evaluate('window.__loadstone.lens.isEnabled()')) === false);
+
+    // A block placed into mid-air has no support: the collapse system must take it down.
+    await page.evaluate(`(() => {
+      const g = window.__loadstone;
+      const x = Math.floor(g.info.spawn.x) + 3;
+      const z = Math.floor(g.info.spawn.z) + 3;
+      const y = g.world.topSolidY(x, z) + 4;
+      g.world.set(x, y, z, 5);
+      g.collapse.notifyEdit(x, y, z);
+      window.__testCell = { x, y, z };
+      return true;
+    })()`);
+    await sleep(1200);
+    const floatingGone = await page.evaluate('window.__loadstone.world.get(window.__testCell.x, window.__testCell.y, window.__testCell.z) === 0');
+    check('a block with nothing under it falls', floatingGone === true);
+
+    // A tremor announces itself on the HUD and multiplies the decay the rule uses.
+    await page.evaluate('window.__loadstone.tremors.force(), true');
+    await sleep(400);
+    const tremor = JSON.parse(await page.evaluate('JSON.stringify({ banner: document.querySelector(".tremor-banner").dataset.tone, active: window.__loadstone.tremors.active, scale: window.__loadstone.field.scale })'));
+    check('a tremor raises the banner and the decay scale', tremor.banner === 'active' && tremor.active && tremor.scale > 1, `scale ${tremor.scale}`);
+    await page.evaluate('window.__loadstone.tremors.calm(), true');
+    await sleep(400);
 
     // Collision: drop the player onto a fresh column and confirm the body settles on top of it.
     const drop = JSON.parse(await page.evaluate(`(() => {

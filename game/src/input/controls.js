@@ -12,7 +12,12 @@ const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRi
  * Wire DOM listeners once and expose a small state object the loop reads. `onSlot` is called when a
  * hotbar index is chosen with a digit or the wheel.
  */
-export function createControls(canvas, { onSlot = () => {}, onSlotStep = () => {}, onLockChange = () => {} } = {}) {
+export function createControls(canvas, {
+  onSlot = () => {},
+  onSlotStep = () => {},
+  onLockChange = () => {},
+  onToggleLens = () => {},
+} = {}) {
   const held = new Set();
   const lookDelta = { x: 0, y: 0 };
   const mouse = { mine: false, place: false };
@@ -37,6 +42,7 @@ export function createControls(canvas, { onSlot = () => {}, onSlotStep = () => {
     held.add(event.code);
     if (MOVE_KEYS.has(event.code)) event.preventDefault();
     if (event.code === 'KeyR') respawnRequested = true;
+    if (event.code === 'KeyT') onToggleLens();
     if (event.code.startsWith('Digit')) {
       const index = Number.parseInt(event.code.slice(5), 10) - 1;
       if (index >= 0 && index < 6) {
@@ -118,6 +124,11 @@ export function createControls(canvas, { onSlot = () => {}, onSlotStep = () => {
     };
   }
 
+  /** Holding Q peeks at the load lens without leaving it on. */
+  function isPeeking() {
+    return held.has('KeyQ');
+  }
+
   /** Mouse-look pixels since the last call, then clear them. */
   function takeLook() {
     const delta = { x: lookDelta.x, y: lookDelta.y };
@@ -152,6 +163,7 @@ export function createControls(canvas, { onSlot = () => {}, onSlotStep = () => {
     applyLook,
     takeSlot,
     takeRespawn,
+    isPeeking,
     requestLock,
     isLocked: () => locked,
     dispose() {

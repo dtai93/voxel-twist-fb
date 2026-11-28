@@ -33,6 +33,9 @@ export function chunkOf(x, y, z) {
  */
 export function createWorld(seed) {
   const data = new Uint8Array(WORLD_SIZE_X * WORLD_SIZE_Y * WORLD_SIZE_Z);
+  // Which cells are untouched world generation. Natural rock is monolithic: it carries load through
+  // itself almost without loss, while anything the player puts down obeys the stricter span rules.
+  const natural = new Uint8Array(data.length);
   const dirty = new Set();
   const info = { seed, spawn: { x: 24, y: 32, z: 48 }, beacon: null, chasm: null };
 
@@ -70,6 +73,7 @@ export function createWorld(seed) {
     const at = indexOf(x, y, z);
     if (data[at] === id) return true;
     data[at] = id;
+    natural[at] = 0;
     markDirtyNear(x, y, z);
     return true;
   }
@@ -77,7 +81,15 @@ export function createWorld(seed) {
   /** Write a block without touching the dirty set: world generation's bulk pass. */
   function setRaw(x, y, z, id) {
     if (!inBounds(x, y, z)) return;
-    data[indexOf(x, y, z)] = id;
+    const at = indexOf(x, y, z);
+    data[at] = id;
+    natural[at] = id === AIR ? 0 : 1;
+  }
+
+  /** Whether a cell still holds the block world generation put there. */
+  function naturalAt(x, y, z) {
+    if (!inBounds(x, y, z)) return false;
+    return natural[indexOf(x, y, z)] === 1;
   }
 
   function markAllDirty() {
@@ -116,10 +128,12 @@ export function createWorld(seed) {
   return {
     seed,
     data,
+    natural,
     info,
     get,
     set,
     setRaw,
+    naturalAt,
     inBounds,
     indexOf,
     markAllDirty,

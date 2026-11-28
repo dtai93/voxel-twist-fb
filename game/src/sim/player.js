@@ -30,6 +30,7 @@ export function createPlayer(spawn, yaw = 0, pitch = 0) {
     miningProgress: 0,
     miningTarget: null,
     selectedSlot: 0,
+    health: 100,
   };
 }
 

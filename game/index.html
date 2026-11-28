@@ -49,6 +49,10 @@
   .hud[data-mode="title"] .crosshair,
   .hud[data-mode="title"] .hotbar,
   .hud[data-mode="title"] .hint,
+  .hud[data-mode="title"] .stability-readout,
+  .hud[data-mode="title"] .lens-legend,
+  .hud[data-mode="title"] .tremor-banner,
+  .hud[data-mode="title"] .health,
   .hud[data-mode="title"] .hud-brand,
   .hud[data-mode="title"] .hud-twist { display: none; }
 
@@ -92,6 +96,78 @@
     font-size: 11px; letter-spacing: 0.04em; color: rgba(242, 234, 216, 0.78);
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); white-space: nowrap;
   }
+
+  .stability-readout {
+    position: absolute; left: 50%; top: calc(50% + 40px); width: 168px; margin-left: -84px;
+    text-align: center; transition: opacity 0.12s linear;
+  }
+  .stability-bar {
+    height: 4px; border-radius: 3px; overflow: hidden;
+    background: rgba(0, 0, 0, 0.55); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  }
+  .stability-bar > span { display: block; height: 100%; width: 0%; transition: width 0.1s linear; background: #6fdd8a; }
+  .stability-text {
+    margin-top: 4px; font-size: 10.5px; letter-spacing: 0.05em; color: rgba(242, 234, 216, 0.88);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  }
+  .stability-readout[data-verdict="watch"] .stability-bar > span { background: #f0c75a; }
+  .stability-readout[data-verdict="failing"] .stability-bar > span { background: #ee8a3c; }
+  .stability-readout[data-verdict="falls"] .stability-bar > span { background: #e8684a; }
+  .stability-readout[data-verdict="falls"] .stability-text { color: #ffb3a3; }
+
+  .lens-legend {
+    position: absolute; right: 22px; bottom: 26px; display: none; gap: 14px; align-items: center;
+    padding: 7px 12px; border-radius: 999px; background: var(--panel);
+    font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim);
+  }
+  .hud[data-lens="on"] .lens-legend { display: flex; }
+  .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .legend-dot-safe { background: #62d98a; }
+  .legend-dot-watch { background: #f0c75a; }
+  .legend-dot-falls { background: #e8684a; }
+
+  .tremor-banner {
+    position: absolute; left: 50%; top: 22px; transform: translateX(-50%);
+    padding: 5px 14px; border-radius: 999px; background: rgba(10, 14, 20, 0.55);
+    font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase;
+    color: rgba(242, 234, 216, 0.72); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .tremor-banner[data-tone="warning"] { color: #f6d58a; border-color: rgba(240, 180, 90, 0.45); }
+  .tremor-banner[data-tone="active"] {
+    color: #ffd9c8; border-color: rgba(232, 104, 74, 0.7); background: rgba(80, 26, 18, 0.6);
+    animation: tremor-pulse 0.7s ease-in-out infinite;
+  }
+  @keyframes tremor-pulse { 0%, 100% { opacity: 0.78; } 50% { opacity: 1; } }
+
+  .health {
+    position: absolute; left: 22px; bottom: 26px; display: flex; align-items: center; gap: 8px;
+    font-size: 9.5px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--dim);
+  }
+  .health-bar {
+    width: 124px; height: 5px; border-radius: 3px; overflow: hidden;
+    background: rgba(0, 0, 0, 0.5); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  }
+  .health-bar > span { display: block; height: 100%; width: 100%; background: #c9d9a6; transition: width 0.2s linear; }
+  .health[data-tone="low"] .health-bar > span { background: #e8684a; }
+
+  .damage-flash {
+    position: absolute; inset: 0; opacity: 0; pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(180, 30, 20, 0) 45%, rgba(180, 30, 20, 0.45) 100%);
+  }
+  .damage-flash.is-hit { animation: damage-hit 0.42s ease-out; }
+  @keyframes damage-hit { 0% { opacity: 0.95; } 100% { opacity: 0; } }
+
+  .lens-label {
+    position: absolute; left: 0; top: 0; padding: 3px 8px; border-radius: 5px;
+    background: rgba(10, 14, 20, 0.82); font-size: 10.5px; letter-spacing: 0.03em;
+    color: #e9f5dc; white-space: nowrap; pointer-events: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); border: 1px solid rgba(255, 255, 255, 0.18);
+  }
+  .lens-label[data-verdict="falls"], .lens-label[data-verdict="failing"] { color: #ffc0b0; border-color: rgba(232, 104, 74, 0.6); }
+  .lens-label[hidden] { display: none; }
+  .hud[data-mode="title"] .lens-label { display: none; }
 
   .title-screen {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;

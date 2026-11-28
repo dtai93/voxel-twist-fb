@@ -17,8 +17,13 @@ import {
   respawnPlayer,
   stepPlayer,
 } from './sim/player.js';
+import { computeAllStability, createStabilityField, predictStability, pruneUnsupported, stabilityAt } from './sim/stability.js';
+import { createCollapseSystem } from './sim/collapse.js';
+import { createTremorSchedule, tremorBanner } from './sim/tremors.js';
 import { createRenderScene } from './render/scene.js';
 import { createChunkMeshManager } from './render/chunk-mesher.js';
+import { createEffects } from './render/effects.js';
+import { createStabilityLens } from './render/stability-lens.js';
 import { createHud } from './ui/hud.js';
 import { createControls } from './input/controls.js';
 import { stageShot, frameTitleView } from './shots.js';
@@ -41,12 +46,25 @@ const world = createWorld(seed);
 const info = generateWorld(world, seed);
 const player = createPlayer(info.spawn, -Math.PI / 2, -0.06);
 
+// The twist: solve the load field over the generated world and drop the handful of stones that
+// noise caves cut loose, so the world starts with nothing floating before anything is meshed.
+const field = createStabilityField(world);
+computeAllStability(field);
+const prunedLooseBlocks = pruneUnsupported(world, field);
+
 const view = createRenderScene(canvas);
 const chunks = createChunkMeshManager(view.scene, world);
 chunks.rebuildAll();
 world.takeDirtyChunks();
 
 const hud = createHud(hudRoot);
+
+const effects = createEffects({ scene: view.scene });
+const lens = createStabilityLens({ scene: view.scene, world, field, labelRoot: hudRoot });
+const collapse = createCollapseSystem({ world, field, seed, onEvent: handleCollapseEvent });
+const tremors = createTremorSchedule();
+
+let lensPinned = false;
 
 // A thin outline around the block under the crosshair.
 const highlight = new THREE.LineSegments(
@@ -72,6 +90,11 @@ const controls = createControls(canvas, {
     if (phase === 'shot') return;
     if (locked && phase !== 'playing') setPhase('playing');
     else if (!locked && phase === 'playing') setPhase('paused');
+  },
+  onToggleLens: () => {
+    if (phase === 'shot') return;
+    lensPinned = !lensPinned;
+    syncLens(controls.isPeeking());
   },
 });
 
@@ -99,13 +122,49 @@ function selectSlot(index) {
 function setPhase(next) {
   phase = next;
   hud.setMode(next);
+  hud.setHealth(player.health);
   if (next !== 'playing') {
+    hud.setLensActive(false);
+    lens.setEnabled(false, view.camera);
     controls.mouse.mine = false;
     controls.mouse.place = false;
     miningKey = null;
     miningProgress = 0;
     hud.setMiningProgress(0);
     highlight.visible = false;
+  } else {
+    hud.setTremor(tremorBanner(tremors.state()));
+  }
+}
+
+/** The lens is on while it is pinned with T, or peeked at with Q held. */
+function syncLens(peeking) {
+  const active = lensPinned || peeking;
+  if (active !== lens.isEnabled()) {
+    lens.setEnabled(active, view.camera);
+    hud.setLensActive(active);
+  }
+}
+
+/** Collapse events: dust, debris landing, and debris that finds the player. */
+function handleCollapseEvent(event) {
+  if (event.type === 'collapse') {
+    effects.blockCollapsed(event.x, event.y, event.z, event.id);
+  } else if (event.type === 'shatter' || event.type === 'land') {
+    effects.burst(event.x, event.y, event.z, event.id, 4);
+  } else if (event.type === 'hit') {
+    player.health = Math.max(0, player.health - event.amount);
+    hud.setHealth(player.health);
+    hud.flashDamage();
+    effects.addShake(0.4);
+    effects.burst(event.x, event.y, event.z, event.id, 6);
+    if (player.health <= 0) {
+      respawnPlayer(player, info.spawn);
+      player.yaw = -Math.PI / 2;
+      player.pitch = -0.06;
+      player.health = 100;
+      hud.setHealth(player.health);
+    }
   }
 }
 
@@ -134,6 +193,23 @@ function updateInteraction(dt) {
     highlight.visible = false;
   }
 
+  // The aimed block's own load, and the ghost of what would go on the face under the crosshair.
+  hud.setStability(hit ? stabilityAt(field, hit.x, hit.y, hit.z) : null);
+  let ghostCell = null;
+  let ghostValue = 0;
+  if (hit) {
+    const gx = hit.x + hit.nx;
+    const gy = hit.y + hit.ny;
+    const gz = hit.z + hit.nz;
+    const block = PLACEABLE_KINDS[player.selectedSlot];
+    const open = world.inBounds(gx, gy, gz) && world.get(gx, gy, gz) === AIR;
+    if (open && !blockOverlapsPlayer(player, gx, gy, gz)) {
+      ghostCell = { x: gx, y: gy, z: gz };
+      ghostValue = predictStability(field, gx, gy, gz, block);
+    }
+  }
+  lens.setGhost(ghostCell, ghostValue);
+
   if (hit && controls.mouse.mine && isMineable(hit.block)) {
     const key = `${hit.x},${hit.y},${hit.z}`;
     if (key !== miningKey) {
@@ -145,6 +221,9 @@ function updateInteraction(dt) {
     hud.setMiningProgress(miningProgress / hardness);
     if (miningProgress >= hardness) {
       world.set(hit.x, hit.y, hit.z, AIR);
+      collapse.notifyEdit(hit.x, hit.y, hit.z);
+      lens.invalidate();
+      effects.burst(hit.x, hit.y, hit.z, hit.block, 6);
       miningKey = null;
       miningProgress = 0;
       hud.setMiningProgress(0);
@@ -164,6 +243,8 @@ function updateInteraction(dt) {
     const open = world.inBounds(px, py, pz) && world.get(px, py, pz) === AIR;
     if (open && !blockOverlapsPlayer(player, px, py, pz)) {
       world.set(px, py, pz, block);
+      collapse.notifyEdit(px, py, pz);
+      lens.invalidate();
       placeCooldown = PLACE_COOLDOWN;
     } else {
       placeCooldown = 0.12;
@@ -185,6 +266,24 @@ function stepSimulation(dt) {
   if (player.y < SPAWN_FALL_LIMIT) returnToSpawn();
 
   updateInteraction(dt);
+
+  // Tremors: re-solve at the new decay scale when one starts or ends, then let the collapse system
+  // work through whatever lost its hold, at a fixed budget per step.
+  const tremor = tremors.update(dt);
+  hud.setTremor(tremorBanner(tremor));
+  if (tremor.started || tremor.ended) {
+    const unsupported = collapse.refreshAll({ scale: tremor.scale });
+    lens.invalidate();
+    effects.addShake(tremor.started ? 0.9 : 0.25);
+    effects.triggerRumble(tremor.started ? 1 : 0.35);
+    if (unsupported > 0) effects.addShake(Math.min(0.4, unsupported * 0.01));
+  }
+  const removed = collapse.update(dt, player);
+  if (removed > 0) {
+    lens.invalidate();
+    effects.addShake(Math.min(0.5, removed * 0.012));
+  }
+  syncLens(controls.isPeeking());
 }
 
 /** The interactive title screen: the same fixed vantage as the title shot, with a slow drift. */
@@ -207,6 +306,10 @@ function frame(now) {
       accumulator -= FIXED_STEP;
     }
     positionCameraAtEye();
+    const shake = effects.shakeOffset();
+    view.camera.position.x += shake.x;
+    view.camera.position.y += shake.y;
+    view.camera.position.z += shake.z;
   } else if (phase === 'title') {
     controls.takeLook();
     updateTitleCamera(dt);
@@ -215,19 +318,50 @@ function frame(now) {
   }
 
   chunks.update(world.takeDirtyChunks());
+  effects.update(phase === 'playing' ? dt : 0, collapse.debris);
+  lens.update(phase === 'playing' ? dt : 0, view.camera);
   view.render();
 }
 
 // Hands for debugging and for the screenshot harness.
-window.__loadstone = { world, player, info, camera: view.camera, chunks, controls, seed, get phase() { return phase; } };
+window.__loadstone = {
+  world,
+  player,
+  info,
+  camera: view.camera,
+  chunks,
+  controls,
+  seed,
+  field,
+  prunedLooseBlocks,
+  collapse,
+  tremors,
+  lens,
+  effects,
+  stabilityAt: (x, y, z) => stabilityAt(field, x, y, z),
+  get phase() { return phase; },
+};
 
 if (shotName) {
-  const staged = stageShot(shotName, { world, player, info, hud, camera: view.camera });
+  const staged = stageShot(shotName, {
+    world,
+    player,
+    info,
+    hud,
+    camera: view.camera,
+    field,
+    lens,
+    collapse,
+    effects,
+    tremors,
+  });
   chunks.update(world.takeDirtyChunks());
   view.resize();
   window.__loadstone.staged = staged;
   let painted = 0;
   const paintShot = () => {
+    effects.update(0, collapse.debris);
+    lens.update(0, view.camera);
     view.render();
     painted += 1;
     if (painted < 2) requestAnimationFrame(paintShot);

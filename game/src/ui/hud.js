@@ -3,6 +3,7 @@
 // three.js here: the HUD only reads block definitions so its swatches match the world.
 
 import { BLOCK_KINDS, PLACEABLE_KINDS } from '../sim/blocks.js';
+import { stabilityLabel, stabilityVerdict } from '../sim/stability.js';
 
 /** The rule every player-facing screen repeats, in one sentence. */
 export const TWIST_SENTENCE = 'Nothing floats: every block must hold its own weight.';
@@ -15,6 +16,8 @@ const KEY_HINTS = [
   ['Left click', 'mine'],
   ['Right click', 'place'],
   ['1 – 6', 'pick a block'],
+  ['T', 'load lens'],
+  ['Q', 'peek at load'],
   ['R', 'return to spawn'],
 ];
 
@@ -44,6 +47,35 @@ export function createHud(root) {
   const miningFill = element('span');
   mining.appendChild(miningFill);
 
+  // The aimed block's load: a bar and a plain sentence, the twist's answer to a reticle.
+  const stability = element('div', 'stability-readout');
+  const stabilityBar = element('div', 'stability-bar');
+  const stabilityFill = element('span');
+  stabilityBar.appendChild(stabilityFill);
+  const stabilityText = element('div', 'stability-text', 'Stability —');
+  stability.append(stabilityBar, stabilityText);
+
+  // The lens legend: three dots, one sentence, only while the lens is on.
+  const legend = element('div', 'lens-legend');
+  for (const [tone, caption] of [['safe', 'held'], ['watch', 'working'], ['falls', 'will fall']]) {
+    const item = element('span', 'legend-item');
+    const dot = element('span', `legend-dot legend-dot-${tone}`);
+    item.append(dot, document.createTextNode(caption));
+    legend.appendChild(item);
+  }
+
+  const tremorBanner = element('div', 'tremor-banner');
+  tremorBanner.dataset.tone = 'calm';
+
+  const health = element('div', 'health');
+  const healthLabel = element('span', 'health-label', 'Body');
+  const healthBar = element('div', 'health-bar');
+  const healthFill = element('span');
+  healthBar.appendChild(healthFill);
+  health.append(healthLabel, healthBar);
+
+  const damageFlash = element('div', 'damage-flash');
+
   const hotbar = element('div', 'hotbar');
   hotbar.setAttribute('role', 'toolbar');
   hotbar.setAttribute('aria-label', 'Block palette');
@@ -62,7 +94,7 @@ export function createHud(root) {
     return button;
   });
 
-  const hint = element('div', 'hint', 'Click to look around · WASD walk · Space jump · Left click mine · Right click place · R return');
+  const hint = element('div', 'hint', 'Click to look around · WASD walk · Space jump · Left click mine · Right click place · T load lens · R return');
 
   const titleScreen = element('div', 'title-screen');
   const titleCard = element('div', 'title-card');
@@ -89,7 +121,7 @@ export function createHud(root) {
   pauseCard.append(pauseTitle, pauseLine);
   pauseNote.appendChild(pauseCard);
 
-  root.append(brand, twist, crosshair, mining, hint, hotbar, titleScreen, pauseNote);
+  root.append(brand, twist, crosshair, mining, stability, legend, tremorBanner, health, damageFlash, hint, hotbar, titleScreen, pauseNote);
 
   let slot = 0;
   function setSlot(index) {
@@ -102,14 +134,56 @@ export function createHud(root) {
     titleScreen.hidden = mode !== 'title';
     pauseNote.hidden = mode !== 'paused';
     mining.style.display = mode === 'playing' ? 'block' : 'none';
+    stability.style.display = mode === 'playing' ? 'block' : 'none';
+    health.style.display = mode === 'playing' ? 'flex' : 'none';
+    tremorBanner.style.display = mode === 'playing' ? 'block' : 'none';
     hint.textContent =
       mode === 'playing'
-        ? 'Left click mine · Right click place · 1 – 6 pick · R return to spawn'
+        ? 'Left click mine · Right click place · 1 – 6 pick · T load lens · Q peek · R return'
         : 'Click to look around · WASD walk · Space jump · Left click mine · Right click place · R return';
   }
 
   function setMiningProgress(progress) {
     miningFill.style.width = `${Math.round(Math.max(0, Math.min(1, progress)) * 100)}%`;
+  }
+
+  /** Show the aimed block's stability, or hide the readout when nothing is under the crosshair. */
+  function setStability(value) {
+    if (value == null) {
+      stability.style.opacity = '0';
+      return;
+    }
+    stability.style.opacity = '1';
+    const verdict = stabilityVerdict(value);
+    stability.dataset.verdict = verdict;
+    stabilityFill.style.width = `${Math.max(0, Math.min(100, Math.round(value)))}%`;
+    stabilityText.textContent = stabilityLabel(value);
+  }
+
+  /** The tremor banner: countdown before, "hold on" during. */
+  function setTremor({ text, tone }) {
+    tremorBanner.textContent = text;
+    tremorBanner.dataset.tone = tone;
+  }
+
+  /** Body integrity, 0..100. */
+  function setHealth(value) {
+    const clamped = Math.max(0, Math.min(100, Math.round(value)));
+    healthFill.style.width = `${clamped}%`;
+    health.dataset.tone = clamped <= 30 ? 'low' : 'ok';
+  }
+
+  /** A red pulse over the screen when debris connects. */
+  function flashDamage() {
+    damageFlash.classList.remove('is-hit');
+    // Force a reflow so the animation restarts on a second hit.
+    void damageFlash.offsetWidth;
+    damageFlash.classList.add('is-hit');
+  }
+
+  /** Show or hide the lens legend and the lens-only chrome. */
+  function setLensActive(active) {
+    root.dataset.lens = active ? 'on' : 'off';
   }
 
   let playHandler = null;
@@ -130,6 +204,11 @@ export function createHud(root) {
     setMode,
     setSlot,
     setMiningProgress,
+    setStability,
+    setTremor,
+    setHealth,
+    flashDamage,
+    setLensActive,
     onPlay: (handler) => {
       playHandler = handler;
     },
