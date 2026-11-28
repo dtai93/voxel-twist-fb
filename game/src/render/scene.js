@@ -91,6 +91,12 @@ export function createRenderScene(canvas) {
   fill.position.set(-80, 46, -40);
   scene.add(fill);
 
+  // A low bounce from the south keeps south-facing stone (the bridge face and the canyon's shade
+  // walls) from collapsing into black under the rim's shadow.
+  const bounce = new THREE.DirectionalLight(0xffeeda, 0.55);
+  bounce.position.set(12, 38, 92);
+  scene.add(bounce);
+
   function resize() {
     const width = Math.max(1, window.innerWidth);
     const height = Math.max(1, window.innerHeight);

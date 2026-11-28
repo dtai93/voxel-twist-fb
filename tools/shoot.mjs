@@ -4,8 +4,8 @@
 // DevTools Protocol using Node's global WebSocket, wait for the game to set window.__shotReady, and
 // capture a 1280x800 JPEG. Quality steps down until the file fits the entry's 240 KB cap.
 //
-//   node tools/shoot.mjs                              capture title, play, collapse and gameover
-//   node tools/shoot.mjs play                         capture just one scene
+//   node tools/shoot.mjs                              capture title, lens, collapse and victory
+//   node tools/shoot.mjs lens                         capture just one scene
 //   node tools/shoot.mjs title play victory --seed 7  choose the seed and scene list
 //
 // Files are numbered in the order given (1-title.jpg, 2-play.jpg, ...) so the first is the cover.
@@ -23,6 +23,8 @@ const MAX_BYTES = 240 * 1024;
 const WIDTH = 1280;
 const HEIGHT = 800;
 const QUALITY_LADDER = [90, 84, 78, 72, 66, 60, 54, 48, 42];
+/** Fixed cover-first names, so a single scene can be re-shot without renumbering the entry. */
+const SCREEN_NUMBERS = { title: 1, lens: 2, collapse: 3, victory: 4 };
 
 function parseArgs(argv) {
   const names = [];
@@ -35,7 +37,7 @@ function parseArgs(argv) {
     else if (arg.startsWith('--')) throw new Error(`unknown option ${arg}`);
     else names.push(arg);
   }
-  return { names: names.length > 0 ? names : ['title', 'play', 'collapse', 'gameover'], seed, baseUrl };
+  return { names: names.length > 0 ? names : ['title', 'lens', 'collapse', 'victory'], seed, baseUrl };
 }
 
 async function urlIsUp(url) {
@@ -168,7 +170,8 @@ async function main() {
     const results = [];
     for (const [order, name] of names.entries()) {
       const url = `${baseUrl}/?shot=${encodeURIComponent(name)}&seed=${seed}`;
-      const fileName = `${order + 1}-${name}.jpg`;
+      const number = SCREEN_NUMBERS[name] ?? order + 1;
+      const fileName = `${number}-${name}.jpg`;
       process.stdout.write(`shot ${name}: ${url}\n`);
       results.push({ name, fileName, ...(await captureShot(page, url, join(OUT_DIR, fileName))) });
     }

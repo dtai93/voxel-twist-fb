@@ -58,10 +58,10 @@ export function createScreens(root) {
     element(
       'p',
       'title-goal',
-      'Five heartstones are lost in the valley. Carry them to the beacon on the far side of the chasm — and remember that no bridge holds itself up.',
+      'Five heartstones are lost in the valley. Carry them to the beacon across the chasm — and remember that no bridge holds itself up.',
     ),
   );
-  const playButton = element('button', 'title-play', 'Click to begin');
+  const playButton = element('button', 'title-play', 'Click to play');
   playButton.type = 'button';
   titleCard.appendChild(playButton);
   titleCard.appendChild(controlList());
@@ -110,7 +110,7 @@ export function createScreens(root) {
   const winBest = element('span', 'end-best', 'best 0');
   winScore.append(winScoreValue, winBest);
   const winStats = element('div', 'score-table');
-  const winRestart = element('p', 'end-restart', 'Press R to run again');
+  const winRestart = element('p', 'end-restart', 'Press R to play again');
   winCard.append(winScore, winStats, element('p', 'screen-twist', TWIST_SENTENCE), winRestart);
   victory.appendChild(winCard);
 

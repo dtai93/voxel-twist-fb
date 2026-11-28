@@ -215,9 +215,17 @@ export function createHud(root) {
   /** A red pulse over the screen when debris connects or a fall bites. */
   function flashDamage() {
     damageFlash.classList.remove('is-hit');
+    damageFlash.style.opacity = '';
     // Force a reflow so the animation restarts on a second hit.
     void damageFlash.offsetWidth;
     damageFlash.classList.add('is-hit');
+  }
+
+  /** Hold the damage vignette at a fixed strength so a staged scene can catch the wound. */
+  function setDamageVignette(strength = 0) {
+    const held = Math.max(0, Math.min(1, strength));
+    damageFlash.classList.remove('is-hit');
+    damageFlash.style.opacity = held > 0 ? String(held) : '';
   }
 
   /** A one-line interaction prompt above the hotbar: "E — take the heartstone". */
@@ -280,6 +288,7 @@ export function createHud(root) {
     setStability,
     setTremor,
     flashDamage,
+    setDamageVignette,
     setPrompt,
     showToast,
     setTipsVisible,
