@@ -154,6 +154,9 @@ export function createScreens(root) {
   winCard.append(element('div', 'end-kicker', 'The beacon answers'));
   winCard.append(element('h2', 'end-title', 'All five burn'));
   winCard.append(element('p', 'end-reason', 'You carried the heartstones across the chasm and lit the tower.'));
+  const winStamp = element('div', 'certified-stamp', '');
+  winStamp.hidden = true;
+  winCard.append(winStamp);
   const winScore = element('div', 'end-score');
   const winScoreValue = element('span', 'end-score-value', '0');
   const winBest = element('span', 'end-best', 'best 0');
@@ -249,6 +252,12 @@ export function createScreens(root) {
 
   /** Fill the victory card from the run module's breakdown, with grade and medals. */
   function setVictory({ breakdown, best, seconds, grade, medals = [] }) {
+    if (breakdown.proofLoads > 0) {
+      winStamp.textContent = `CERTIFIED · SPAN ${breakdown.certifiedSpan} · HOLDS 4 t`;
+      winStamp.hidden = false;
+    } else {
+      winStamp.hidden = true;
+    }
     winScoreValue.textContent = String(breakdown.total);
     winBest.textContent = `best ${best}`;
     winGradeLetter.textContent = grade?.grade ?? 'S';

@@ -19,8 +19,13 @@ Open http://localhost:8080 in a desktop browser. Add `?seed=7` for exactly the v
 show; without it every run gets a fresh seed.
 
 Controls: click to lock the pointer, WASD to walk, Space to jump, left click to mine, right click to
-place, `E` to take a heartstone, work the forge or deliver at the beacon, `1`–`5` to pick a block,
-`T` for the load lens, `M` to mute the synthesised sound, `R` to restart.
+place, `E` to take a heartstone, work the forge or deliver at the beacon, `F` to send the proof-load
+mule across your bridge, `1`–`7` to pick a block (stone, timber, girder, keystone, scaffold, flag,
+lantern), `T` for the load lens, `Q` to peek, `M` to mute the synthesised sound, `R` to restart.
+
+A keystone seated between two stones locks the arch around it; scaffold timber holds for twenty
+seconds and then drops away. The title screen offers a daily seed (`D`) and shows the generated name
+of the valley; the four `screenshots/` are real renders (`node tools/shoot.mjs`).
 
 ## Hand in
 
