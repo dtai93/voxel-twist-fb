@@ -98,7 +98,9 @@ for (const path of files) {
   for (const match of imports) {
     const specifier = match[1];
     if (specifier.startsWith('./') || specifier.startsWith('../')) checkRelative(path, specifier);
-    else if (!mapped.has(specifier)) problems.push(`${relative(ROOT, path)} imports an unmapped bare specifier: ${specifier}`);
+    else if (!mapped.has(specifier)) {
+      problems.push(`${relative(ROOT, path)} imports an unmapped bare specifier: ${specifier}`);
+    }
   }
 }
 
@@ -109,7 +111,9 @@ for (const match of indexHtml.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)
   else problems.push(`index.html script src is not relative: ${src}`);
 }
 
-console.log(`game/: ${files.length} files, ${links.length} symlinks, ${mapped.size} import map entr${mapped.size === 1 ? 'y' : 'ies'}`);
+console.log(
+  `game/: ${files.length} files, ${links.length} symlinks, ${mapped.size} import map entr${mapped.size === 1 ? 'y' : 'ies'}`,
+);
 if (problems.length === 0) {
   console.log('gate-check: all checks pass');
 } else {

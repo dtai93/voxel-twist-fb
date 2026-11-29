@@ -1,6 +1,6 @@
 [
-  { "name": "1-title.jpg", "query": "?shot=title&seed=7", "scene": "the wide valley at golden hour with LOADSTONE over it" },
-  { "name": "2-lens.jpg", "query": "?shot=lens&seed=7", "scene": "a girder span failing at its timber tip under the load lens" },
-  { "name": "3-collapse.jpg", "query": "?shot=collapse&seed=7", "scene": "a derrick folding into the chasm during a tremor" },
-  { "name": "4-victory.jpg", "query": "?shot=victory&seed=7", "scene": "the lit stone arch and the five-ring beacon win card" }
+  { "name": "1-title.jpg", "query": "?shot=title&seed=7", "scene": "the stone mule mid-crossing a girder span with load-path particles and a CERTIFIED tag" },
+  { "name": "2-lens.jpg", "query": "?shot=lens&seed=7", "scene": "a girder span under the load lens, its failing timber tip marked WEAK POINT" },
+  { "name": "3-collapse.jpg", "query": "?shot=collapse&seed=7", "scene": "a derrick folding into the chasm in slow motion during a tremor" },
+  { "name": "4-victory.jpg", "query": "?shot=victory&seed=7", "scene": "the lit stone arch and the beacon victory card with its CERTIFIED stamp" }
 ]

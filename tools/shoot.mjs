@@ -88,12 +88,14 @@ async function waitForShotReady(page) {
   const started = Date.now();
   let lastState = '';
   while (Date.now() - started < 180_000) {
-    const state = JSON.parse(await page.evaluate(`JSON.stringify({
+    const state = JSON.parse(
+      await page.evaluate(`JSON.stringify({
       ready: Boolean(window.__shotReady),
       phase: window.__loadstone ? window.__loadstone.phase : null,
       staged: window.__loadstone && window.__loadstone.staged ? window.__loadstone.staged.name : null,
       error: (function () { var box = document.getElementById('boot-error'); return box && !box.hidden ? box.textContent : null; })()
-    })`));
+    })`),
+    );
     if (state.error) throw new Error(`page reported: ${state.error}`);
     if (state.ready) return state;
     const summary = `ready=${state.ready} phase=${state.phase} staged=${state.staged}`;
@@ -130,7 +132,9 @@ async function captureShot(page, url, filePath) {
       throw new Error(`capture is ${size.width}x${size.height}, expected ${WIDTH}x${HEIGHT}`);
     }
     writeFileSync(filePath, buffer);
-    process.stdout.write(`  wrote ${filePath} (${(buffer.length / 1024).toFixed(1)} KiB, quality ${quality}, ${size.width}x${size.height})\n`);
+    process.stdout.write(
+      `  wrote ${filePath} (${(buffer.length / 1024).toFixed(1)} KiB, quality ${quality}, ${size.width}x${size.height})\n`,
+    );
     return { bytes: buffer.length, quality, ...size };
   }
   throw new Error(`could not get ${filePath} under ${MAX_BYTES} bytes`);
@@ -154,7 +158,9 @@ async function main() {
     });
     page.on('Runtime.consoleAPICalled', (params) => {
       if (params.type === 'error') {
-        process.stderr.write(`[console] ${params.args.map((arg) => arg.value ?? arg.description ?? '').join(' ')}\n`);
+        process.stderr.write(
+          `[console] ${params.args.map((arg) => arg.value ?? arg.description ?? '').join(' ')}\n`,
+        );
       }
     });
     await page.send('Page.enable');
@@ -178,7 +184,9 @@ async function main() {
     }
     process.stdout.write(`\ncaptured ${results.length} shot(s):\n`);
     for (const result of results) {
-      process.stdout.write(`  ${result.fileName} ${result.width}x${result.height} ${(result.bytes / 1024).toFixed(1)} KiB\n`);
+      process.stdout.write(
+        `  ${result.fileName} ${result.width}x${result.height} ${(result.bytes / 1024).toFixed(1)} KiB\n`,
+      );
     }
   } finally {
     page?.close();

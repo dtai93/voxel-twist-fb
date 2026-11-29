@@ -1,6 +1,6 @@
-// Shared plumbing for the development tools: locate and launch headless desktop Chrome with software
-// WebGL, find its page target, and speak the DevTools Protocol over Node's global WebSocket.
-// Standard library only. Used by tools/shoot.mjs and tools/smoke.mjs.
+// Shared plumbing for the development tools: find a desktop Chrome, launch it headlessly with
+// software WebGL, pick its page target and speak the DevTools Protocol over Node's global WebSocket.
+// Standard library only. Used by tools/shoot.mjs and tools/smoke.mjs; never shipped with the game.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -76,7 +76,9 @@ export async function launchChrome(chromePath, { width = 1280, height = 800 } = 
 
   for (let attempt = 0; attempt < 100; attempt += 1) {
     try {
-      const response = await fetch(`http://127.0.0.1:${debugPort}/json/version`, { signal: AbortSignal.timeout(1000) });
+      const response = await fetch(`http://127.0.0.1:${debugPort}/json/version`, {
+        signal: AbortSignal.timeout(1000),
+      });
       await response.json();
       return { child, debugPort, profile };
     } catch {
@@ -87,16 +89,22 @@ export async function launchChrome(chromePath, { width = 1280, height = 800 } = 
   throw new Error(`Chrome's DevTools endpoint did not open on port ${debugPort}\n${chromeLog.slice(-2000)}`);
 }
 
+/** End a Chrome tree, including its renderers, on every platform. */
 export function killChrome(child) {
   if (!child || child.killed) return;
-  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
-  else child.kill('SIGKILL');
+  if (process.platform === 'win32') {
+    spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+  } else {
+    child.kill('SIGKILL');
+  }
 }
 
 /** The first page target Chrome exposes. */
 export async function findPageTarget(debugPort) {
   for (let attempt = 0; attempt < 60; attempt += 1) {
-    const response = await fetch(`http://127.0.0.1:${debugPort}/json/list`, { signal: AbortSignal.timeout(1000) });
+    const response = await fetch(`http://127.0.0.1:${debugPort}/json/list`, {
+      signal: AbortSignal.timeout(1000),
+    });
     const targets = await response.json();
     const page = targets.find((target) => target.type === 'page' && target.webSocketDebuggerUrl);
     if (page) return page;

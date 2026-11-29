@@ -40,11 +40,22 @@ const profile = [];
 for (let x = 40; x <= 62; x += 1) profile.push(`${x}:${world.topSolidY(x, 48)}`);
 console.log('chasm profile z=48 ->', profile.join(' '));
 
-// One ray from the spawn eye toward the beacon, one straight down the gorge.
+// One ray from the spawn eye toward the beacon.
 const player = createPlayer(info.spawn, -Math.PI / 2, -0.12);
 const eye = eyePosition(player);
 const hit = raycastVoxel(world, eye, lookDirection(-Math.PI / 2, -0.12), 7);
-console.log('ray toward the beacon ->', hit && { x: hit.x, y: hit.y, z: hit.z, nx: hit.nx, ny: hit.ny, nz: hit.nz, block: hit.block });
+console.log(
+  'ray toward the beacon ->',
+  hit && {
+    x: hit.x,
+    y: hit.y,
+    z: hit.z,
+    nx: hit.nx,
+    ny: hit.ny,
+    nz: hit.nz,
+    block: hit.block,
+  },
+);
 
 // Lift the player two blocks and run two seconds of gravity.
 player.y += 2;
@@ -53,7 +64,12 @@ for (let i = 0; i < 120; i += 1) {
   const state = stepPlayer(player, world, { forward: 0, strafe: 0, jump: false, sprint: false }, 1 / 60);
   if (state.onGround) grounded += 1;
 }
-console.log('player after drop ->', { x: player.x.toFixed(2), y: player.y.toFixed(2), z: player.z.toFixed(2), grounded });
+console.log('player after drop ->', {
+  x: player.x.toFixed(2),
+  y: player.y.toFixed(2),
+  z: player.z.toFixed(2),
+  grounded,
+});
 
 // The block underfoot must be a kind with finite hardness.
 const under = world.get(Math.floor(player.x), Math.floor(player.y - 0.2), Math.floor(player.z));

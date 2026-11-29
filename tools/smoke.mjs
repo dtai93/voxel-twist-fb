@@ -66,20 +66,29 @@ async function main() {
     page.on('Runtime.exceptionThrown', (params) => pageErrors.push(params.exceptionDetails.text));
     await page.send('Page.enable');
     await page.send('Runtime.enable');
-    await page.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 500, deviceScaleFactor: 1, mobile: false });
+    await page.send('Emulation.setDeviceMetricsOverride', {
+      width: 800,
+      height: 500,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
 
     await page.send('Page.navigate', { url: `${BASE_URL}/?seed=7` });
     const worldReady = await waitForWorld(page);
     check('world boots', worldReady);
     if (!worldReady) return;
 
-    const info = await page.evaluate('JSON.stringify({ spawn: window.__loadstone.info.spawn, phase: window.__loadstone.phase })');
+    const info = await page.evaluate(
+      'JSON.stringify({ spawn: window.__loadstone.info.spawn, phase: window.__loadstone.phase })',
+    );
     console.log(`      ${info}`);
     check('starts on the title screen', (await page.evaluate('window.__loadstone.phase')) === 'title');
     check('no page exceptions on boot', pageErrors.length === 0, pageErrors.join(' | '));
     check(
       'the title shows the twist',
-      await page.evaluate('document.querySelector(".screen-title .title-twist").textContent.includes("Nothing floats")'),
+      await page.evaluate(
+        'document.querySelector(".screen-title .title-twist").textContent.includes("Nothing floats")',
+      ),
     );
 
     const looseness = JSON.parse(await page.evaluate(`(() => {
@@ -93,7 +102,11 @@ async function main() {
       }
       return JSON.stringify({ unsupported, solid, sites: g.quest.sites.length });
     })()`));
-    check('nothing floats at boot', looseness.unsupported === 0, `${looseness.solid} solid blocks, ${looseness.sites} finds`);
+    check(
+      'nothing floats at boot',
+      looseness.unsupported === 0,
+      `${looseness.solid} solid blocks, ${looseness.sites} finds`,
+    );
 
     const finds = JSON.parse(await page.evaluate(`(() => {
       const g = window.__loadstone;
@@ -108,7 +121,10 @@ async function main() {
     })()`));
     check('five finds are in the world, as real heartstone blocks', finds.sites === 5 && finds.blocks === 5);
     check('the finds span caves, a ledge, a ruin and the far plateau', finds.kinds.length >= 4, finds.kinds.join(', '));
-    check('the forge and the finite hotbar exist', Boolean(finds.forge) && finds.held.length === 5 && finds.held.every((row) => row.count >= 0));
+    check(
+      'the forge and the finite hotbar exist',
+      Boolean(finds.forge) && finds.held.length === 5 && finds.held.every((row) => row.count >= 0),
+    );
     check('an objective is already on screen', /heartstone|beacon/i.test(finds.objective), finds.objective);
 
     // Enter play through the real title card. Pointer lock may be refused headlessly; the game then
@@ -124,16 +140,22 @@ async function main() {
     check('title click starts the run', phase === 'playing', `phase ${phase}`);
 
     // Walking: a real keydown reaches the window listeners and the fixed-step loop moves the body.
-    const before = JSON.parse(await page.evaluate('JSON.stringify({ x: window.__loadstone.player.x, z: window.__loadstone.player.z })'));
+    const before = JSON.parse(
+      await page.evaluate('JSON.stringify({ x: window.__loadstone.player.x, z: window.__loadstone.player.z })'),
+    );
     await page.evaluate("window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', bubbles: true })), true");
     await sleep(1200);
     await page.evaluate("window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', bubbles: true })), true");
-    const after = JSON.parse(await page.evaluate('JSON.stringify({ x: window.__loadstone.player.x, z: window.__loadstone.player.z })'));
+    const after = JSON.parse(
+      await page.evaluate('JSON.stringify({ x: window.__loadstone.player.x, z: window.__loadstone.player.z })'),
+    );
     const walked = Math.hypot(after.x - before.x, after.z - before.z);
     check('W walks the player', walked > 0.4, `moved ${walked.toFixed(2)} blocks`);
 
     // Mining: stand on the spawn column, look straight down, hold mine. The pack pays out.
-    const groundY = await page.evaluate('window.__loadstone.world.topSolidY(Math.floor(window.__loadstone.info.spawn.x), Math.floor(window.__loadstone.info.spawn.z))');
+    const groundY = await page.evaluate(
+      'window.__loadstone.world.topSolidY(Math.floor(window.__loadstone.info.spawn.x), Math.floor(window.__loadstone.info.spawn.z))',
+    );
     const stockBefore = await page.evaluate('window.__loadstone.inventory.count(3)');
     await page.evaluate(`(() => {
       const g = window.__loadstone;
@@ -197,7 +219,9 @@ async function main() {
     // The lens is a held key and a toggle; the legend only shows while it is on.
     await press(page, 'KeyT');
     await sleep(500);
-    const lensOn = JSON.parse(await page.evaluate('JSON.stringify({ on: window.__loadstone.lens.isEnabled(), faces: window.__loadstone.lens.faceCount, legend: document.getElementById("hud").dataset.lens })'));
+    const lensOn = JSON.parse(await page.evaluate(
+      'JSON.stringify({ on: window.__loadstone.lens.isEnabled(), faces: window.__loadstone.lens.faceCount, legend: document.getElementById("hud").dataset.lens })',
+    ));
     check('T turns the load lens on', lensOn.on === true && lensOn.legend === 'on', `${lensOn.faces} tinted faces`);
     const lensFrameMs = await page.evaluate(`(() => {
       const g = window.__loadstone;
@@ -227,7 +251,11 @@ async function main() {
       }
       requestAnimationFrame(tick);
     })`));
-    check('a running frame stays inside a playable budget', frameSample.average < 120, `${frameSample.average.toFixed(1)} ms average, ${frameSample.worst.toFixed(1)} ms worst (software GL)`);
+    check(
+      'a running frame stays inside a playable budget',
+      frameSample.average < 120,
+      `${frameSample.average.toFixed(1)} ms average, ${frameSample.worst.toFixed(1)} ms worst (software GL)`,
+    );
 
     // The forge: stand at it with iron and press E.
     const forgeCheck = JSON.parse(await page.evaluate(`(() => {
@@ -241,7 +269,11 @@ async function main() {
       window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', bubbles: true }));
       return JSON.stringify({ girders: g.inventory.count(5), iron: g.inventory.count('iron'), toast: document.querySelector('.toast').textContent });
     })()`));
-    check('E at the forge turns iron into girders', forgeCheck.girders >= 6 && forgeCheck.iron === 0, forgeCheck.toast);
+    check(
+      'E at the forge turns iron into girders',
+      forgeCheck.girders >= 6 && forgeCheck.iron === 0,
+      forgeCheck.toast,
+    );
 
     // Taking a find: stand inside the ruined tower and press E.
     const collect = JSON.parse(await page.evaluate(`(() => {
@@ -280,14 +312,24 @@ async function main() {
         objective: document.querySelector('.objective-text').textContent,
       });
     })()`));
-    check('E at the beacon delivers the stone and lights a ring', delivery.delivered === 1 && delivery.rings === 1, delivery.finds);
+    check(
+      'E at the beacon delivers the stone and lights a ring',
+      delivery.delivered === 1 && delivery.rings === 1,
+      delivery.finds,
+    );
     check('the objective card moves on', /find|carry/i.test(delivery.objective), delivery.objective);
 
     // A tremor announces itself on the HUD and multiplies the decay the rule uses.
     await page.evaluate('window.__loadstone.tremors().force(), true');
     await sleep(400);
-    const tremor = JSON.parse(await page.evaluate('JSON.stringify({ banner: document.querySelector(".tremor-banner").dataset.tone, active: window.__loadstone.tremors().active, scale: window.__loadstone.field.scale })'));
-    check('a tremor raises the banner and the decay scale', tremor.banner === 'active' && tremor.active && tremor.scale > 1, `scale ${tremor.scale}`);
+    const tremor = JSON.parse(await page.evaluate(
+      'JSON.stringify({ banner: document.querySelector(".tremor-banner").dataset.tone, active: window.__loadstone.tremors().active, scale: window.__loadstone.field.scale })',
+    ));
+    check(
+      'a tremor raises the banner and the decay scale',
+      tremor.banner === 'active' && tremor.active && tremor.scale > 1,
+      `scale ${tremor.scale}`,
+    );
     await page.evaluate('window.__loadstone.tremors().calm(), true');
     await sleep(300);
 
@@ -304,7 +346,9 @@ async function main() {
       await sleep(700);
     }
     await fallIntoChasm();
-    const hurt = JSON.parse(await page.evaluate('JSON.stringify({ hearts: window.__loadstone.run.hearts, phase: window.__loadstone.phase, full: document.querySelectorAll(\'.heart[data-full="yes"]\').length })'));
+    const hurt = JSON.parse(await page.evaluate(
+      'JSON.stringify({ hearts: window.__loadstone.run.hearts, phase: window.__loadstone.phase, full: document.querySelectorAll(\'.heart[data-full="yes"]\').length })',
+    ));
     check('falling into the chasm costs a heart', hurt.hearts === 2 && hurt.full === 2, `hearts ${hurt.hearts}`);
     await fallIntoChasm();
     await fallIntoChasm();
@@ -330,7 +374,11 @@ async function main() {
         screen: document.querySelector('.screen-title').hidden,
       });
     })()`));
-    check('R restarts a fresh run', restarted.phase === 'playing' && restarted.hearts === 3 && restarted.delivered === 0, `phase ${restarted.phase}`);
+    check(
+      'R restarts a fresh run',
+      restarted.phase === 'playing' && restarted.hearts === 3 && restarted.delivered === 0,
+      `phase ${restarted.phase}`,
+    );
     check('restart puts all five finds back', restarted.sites === 5 && restarted.carried === 0, `${restarted.sites} heartstone blocks`);
 
     check('no page exceptions during play', pageErrors.length === 0, pageErrors.join(' | '));

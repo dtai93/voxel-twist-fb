@@ -8,7 +8,12 @@
 
 import { AIR, GIRDER, TIMBER, blockKind } from '../game/src/sim/blocks.js';
 import { createCollapseSystem } from '../game/src/sim/collapse.js';
-import { createStabilityField, computeAllStability, pruneUnsupported, scanUnsupported } from '../game/src/sim/stability.js';
+import {
+  computeAllStability,
+  createStabilityField,
+  pruneUnsupported,
+  scanUnsupported,
+} from '../game/src/sim/stability.js';
 import { createWorld } from '../game/src/sim/world.js';
 import { generateWorld } from '../game/src/sim/worldgen.js';
 
@@ -68,7 +73,9 @@ for (let frame = 0; frame < 240; frame += 1) {
   if (collapse.pendingCount() === 0 && collapse.debris.length === 0) break;
 }
 const worst = frameTimes.reduce((best, value) => Math.max(best, value), 0);
-console.log(`timber span: ${collapse.stats.collapsed} blocks fell, ${frameTimes.length} frames, ` +
-  `worst frame ${worst.toFixed(2)} ms, total ${ms(started)} ms`);
+console.log(
+  `timber span: ${collapse.stats.collapsed} blocks fell, ${frameTimes.length} frames, ` +
+    `worst frame ${worst.toFixed(2)} ms, total ${ms(started)} ms`,
+);
 console.log(`remaining unsupported: ${JSON.stringify(census(field))}`);
 console.log(`block at the far tip is now ${world.get(lip.x + 18, lip.y, z) === AIR ? 'gone' : 'still there'}`);
