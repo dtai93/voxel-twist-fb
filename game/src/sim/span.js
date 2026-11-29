@@ -1,8 +1,10 @@
-// Measuring the bridge. A "span" is a run of blocks the player laid that hangs over open air: the
-// exact thing the twist is about, and the number the victory card brags about. It is measured at
-// the end of every tremor and at the win, so only spans that actually stood the shaking count.
+// Measuring the bridge.
 //
-// Player-laid only, building stock only (no lantern chain, no leaves), and only cells with air
+// A "span" is a run of blocks the player laid that hangs over open air: the exact thing the twist
+// is about, and the number the victory card brags about. It is measured at the end of every tremor
+// and at the win, so only spans that stood the shaking count.
+//
+// Player-laid only, building stock only (no lantern chain, no canopy), and only cells with air
 // underneath: a deck, not a wall. Pure simulation.
 
 import { AIR, FLAG, GIRDER, STONE, TIMBER } from './blocks.js';

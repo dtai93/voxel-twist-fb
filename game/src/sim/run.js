@@ -1,6 +1,6 @@
 // One expedition, as a small state machine: three hearts, five finds to carry home, a clock, a
 // checkpoint and a score that only makes sense at the end. Victories and losses are decided here,
-// away from the renderer, so a bot can play the same rules under `node --test`.
+// away from the renderer, so a bot can play by the same rules under `node --test`.
 //
 // The game loop reports events (a heart lost, a find picked up, a delivery, blocks placed or mined,
 // a span that outlived a tremor). This module owns the arithmetic and turns numbers into lines.
@@ -26,7 +26,7 @@ export const SCORE_WEIGHTS = Object.freeze({
   heartLost: 120,
 });
 
-/** A fresh run standing at a spawn. `checkpoint` is where a lost heart puts the player back. */
+/** A fresh run at a spawn. `checkpoint` is where a lost heart puts the player back. */
 export function createRunState(spawn) {
   return {
     status: 'running',
@@ -68,7 +68,7 @@ export function loseHeart(run, reason = DEATH_REASONS.unknown) {
   return false;
 }
 
-/** Note a find: carried and counted; the voxel is removed by the caller. */
+/** Note a find: carried and counted; the caller removes the voxel. */
 export function collectHeartstone(run) {
   if (run.status !== 'running') return false;
   run.carried += 1;
@@ -130,7 +130,7 @@ function rawScore(run) {
   );
 }
 
-/** The victory card's itemised score, already summed. */
+/** The end card's itemised score, already summed. */
 export function scoreBreakdown(run) {
   return {
     heartstones: run.delivered,
@@ -172,7 +172,7 @@ export function gameOverSummary(run) {
   };
 }
 
-/** Letter grades for a finished run, high to low; the first band a score reaches is the grade. */
+/** Letter grades for a finished run, high to low; the first band a score reaches wins. */
 export const GRADE_BANDS = [
   { grade: 'S', minimum: 3200, blurb: 'The valley tells stories about this one.' },
   { grade: 'A', minimum: 2400, blurb: 'A clean expedition, well carried.' },
@@ -219,7 +219,7 @@ export function lossExplanation(run) {
     return `Your ${run.longestSpan}-block bridge was too long for its material.`;
   }
   if (reason.includes('debris') || reason.includes('struck') || reason.includes('falling')) {
-    return `Falling blocks caught you under a span that could not hold.`;
+    return 'Falling blocks caught you under a span that could not hold.';
   }
   return 'The valley keeps whatever loses its hold.';
 }

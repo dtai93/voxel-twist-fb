@@ -1,6 +1,6 @@
-// The voxel grid: a 96 x 64 x 96 box of block ids in one flat Uint8Array, addressed by block
-// coordinates and cut into 16-cube chunks for meshing. Writing a block marks that chunk (and any
-// neighbour chunk across the face it touches) as needing a new mesh. Pure data, no three.js.
+// The voxel grid: 96 x 64 x 96 block ids in one flat Uint8Array, cut into 16-cube chunks for
+// meshing. Writing a cell marks its own chunk and every neighbour chunk across a touched face, so
+// the renderer rebuilds exactly what changed. Storage and bookkeeping only — no three.js.
 
 import { AIR, BEDROCK, isOpaque, isSolid } from './blocks.js';
 
@@ -12,25 +12,24 @@ export const CHUNKS_X = WORLD_SIZE_X / CHUNK_SIZE;
 export const CHUNKS_Y = WORLD_SIZE_Y / CHUNK_SIZE;
 export const CHUNKS_Z = WORLD_SIZE_Z / CHUNK_SIZE;
 
-/** Map key for a chunk coordinate. */
+/** Set key for a chunk coordinate. */
 export function chunkKey(cx, cy, cz) {
   return `${cx},${cy},${cz}`;
 }
 
 /** Which chunk holds a block. */
 export function chunkOf(x, y, z) {
-  const size = CHUNK_SIZE;
-  return [Math.floor(x / size), Math.floor(y / size), Math.floor(z / size)];
+  return [Math.floor(x / CHUNK_SIZE), Math.floor(y / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE)];
 }
 
 /**
- * Allocate the grid. World generation lives in sim/worldgen.js; this object only owns storage,
- * bounds, the natural/laid flag per cell, chunk dirty bookkeeping and the world's info record.
+ * Allocate the grid. World generation lives in worldgen.js; this object owns storage, bounds, the
+ * natural/laid flag per cell, dirty chunk bookkeeping and the world info record.
  */
 export function createWorld(seed) {
   const data = new Uint8Array(WORLD_SIZE_X * WORLD_SIZE_Y * WORLD_SIZE_Z);
-  // 1 where the cell still holds generated rock. Generated terrain behaves as one monolith under
-  // load; anything the player lays down follows the strict span budgets instead.
+  // 1 where the cell still holds generated rock. Natural terrain acts as one cast mass under load;
+  // anything the player lays follows the strict span budgets instead.
   const natural = new Uint8Array(data.length);
   const dirty = new Set();
   const info = { seed, spawn: { x: 24, y: 32, z: 48 }, beacon: null, chasm: null };
@@ -41,14 +40,14 @@ export function createWorld(seed) {
     return x >= 0 && y >= 0 && z >= 0 && x < WORLD_SIZE_X && y < WORLD_SIZE_Y && z < WORLD_SIZE_Z;
   }
 
-  /** Read a cell. Below the floor reads as bedrock; past the sides and roof reads as air. */
+  /** Read a cell. Below the floor reads as understone; past the sides or roof reads as air. */
   function get(x, y, z) {
     if (y < 0) return BEDROCK;
     if (x < 0 || z < 0 || x >= WORLD_SIZE_X || z >= WORLD_SIZE_Z || y >= WORLD_SIZE_Y) return AIR;
     return data[indexOf(x, y, z)];
   }
 
-  /** Queue the own chunk of a cell and every chunk whose faces it touches. */
+  /** Queue a cell's own chunk and any chunk whose faces that cell touches. */
   function markDirtyNear(x, y, z) {
     const lx = x % CHUNK_SIZE;
     const ly = y % CHUNK_SIZE;
@@ -63,7 +62,7 @@ export function createWorld(seed) {
     if (lz === CHUNK_SIZE - 1 && cz < CHUNKS_Z - 1) dirty.add(chunkKey(cx, cy, cz + 1));
   }
 
-  /** Lay a block and queue the meshes. A cell outside the grid is ignored; returns whether it stuck. */
+  /** Lay a block and queue the meshes. Off-grid writes are ignored; returns whether it stuck. */
   function set(x, y, z, id) {
     if (!inBounds(x, y, z)) return false;
     const at = indexOf(x, y, z);
@@ -74,7 +73,7 @@ export function createWorld(seed) {
     return true;
   }
 
-  /** Bulk write for world generation: no dirty flags, and the cell counts as natural rock. */
+  /** Bulk write for generation: no dirty flags, and the cell counts as natural rock. */
   function setRaw(x, y, z, id) {
     if (!inBounds(x, y, z)) return;
     const at = indexOf(x, y, z);
@@ -82,13 +81,13 @@ export function createWorld(seed) {
     natural[at] = id === AIR ? 0 : 1;
   }
 
-  /** Did this cell keep the block the generator placed there? */
+  /** Did this cell keep whatever the generator placed there? */
   function naturalAt(x, y, z) {
     if (!inBounds(x, y, z)) return false;
     return natural[indexOf(x, y, z)] === 1;
   }
 
-  /** Queue every chunk (first build, or a wholesale edit). */
+  /** Queue every chunk: the first build, or a wholesale edit. */
   function markAllDirty() {
     for (let cy = 0; cy < CHUNKS_Y; cy += 1) {
       for (let cz = 0; cz < CHUNKS_Z; cz += 1) {
@@ -101,22 +100,22 @@ export function createWorld(seed) {
   function takeDirtyChunks() {
     const list = [];
     for (const key of dirty) {
-      const parts = key.split(',');
-      list.push([Number(parts[0]), Number(parts[1]), Number(parts[2])]);
+      const [cx, cy, cz] = key.split(',');
+      list.push([Number(cx), Number(cy), Number(cz)]);
     }
     dirty.clear();
     return list;
   }
 
   function solidAt(x, y, z) {
-        return isSolid(get(x, y, z));
+    return isSolid(get(x, y, z));
   }
 
   function opaqueAt(x, y, z) {
     return isOpaque(get(x, y, z));
   }
 
-  /** Highest solid cell in a column, or -1 for an empty column. */
+  /** Highest solid cell in a column, or -1 when the column is empty. */
   function topSolidY(x, z) {
     for (let y = WORLD_SIZE_Y - 1; y >= 0; y -= 1) if (solidAt(x, y, z)) return y;
     return -1;

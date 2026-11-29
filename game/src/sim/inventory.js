@@ -1,6 +1,6 @@
 // The pack. Blocks are finite: a placement spends one, a mine returns one, and girders only come
-// out of the forge. Iron is a carried resource and never a block id, so it lives under the string
-// key 'iron'. Pure arithmetic and data: no DOM, no three.js.
+// out of the forge. Iron is a carried resource, never a block id, so it lives under the string key
+// 'iron'. Pure arithmetic: no DOM, no three.js.
 
 import {
   BARK,
@@ -76,7 +76,7 @@ export function createInventory(stock = STARTING_STOCK) {
 
   /**
    * What a mined block leaves behind: ore gives iron, natural stone and timber give themselves,
-   * the player's own blocks come back whole, mud and leaves give nothing.
+   * the player's own blocks come back whole, loam and leaves give nothing.
    */
   function mineYield(id, { natural = true } = {}) {
     if (id === 0 || id === undefined) return null;

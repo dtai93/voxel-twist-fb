@@ -1,7 +1,7 @@
 // Where the expedition happens: five heartstones, the forge beside the spawn and the beacon on the
-// far plateau. This module decides placement and reach, and it writes finds into the voxel grid so
-// the mesher and the load rule treat them like any other block. Deterministic, and always on solid
-// rock: a heartstone never floats. Pure simulation.
+// far plateau. This module chooses sites and checks reach, and it writes finds into the voxel grid
+// so the mesher and the load rule treat them like any other block. Deterministic, and always on
+// solid rock: a heartstone never floats. Pure simulation.
 //
 // Teaching order of the sites:
 //   1. the ruined tower on the start plateau    (walk in, press E)
@@ -58,7 +58,7 @@ function groundNear(world, preferX, preferZ, radius = 10) {
 /** Find a flat 5x5 patch with sky above for the ruined tower. */
 function findTowerSite(world, info) {
   for (let attempt = 0; attempt < 40; attempt += 1) {
-    // A golden-angle spiral around the spawn: evenly spread candidates, deterministic order.
+    // A golden-angle spiral around the spawn: evenly spread candidates in a fixed order.
     const angle = attempt * 2.399;
     const distance = 13 + (attempt % 6);
     const x = Math.round(SPAWN_POINT.x + Math.cos(angle) * distance);
@@ -89,8 +89,9 @@ function findTowerSite(world, info) {
 }
 
 /**
- * A broken stone tower: 5x5 shell, a doorway, one collapsed corner, a floor, and a heartstone
- * standing inside. Every wall block rests on the one below, so the ruin is stable as built.
+ * A broken stone tower: 5x5 shell, a doorway, one collapsed corner, a flagged floor and a
+ * heartstone standing inside. Every wall block rests on the one below, so the ruin is stable as
+ * built.
  */
 function buildRuinedTower(world, site) {
   const { x, y, z } = site;
@@ -134,7 +135,7 @@ function buildRuinedTower(world, site) {
 
 /**
  * A cave shelf: open, solid rock beneath, two blocks of headroom, at least five below the surface,
- * away from the chasm cut and touching a wall. Deterministic full scan, closest to `prefer` wins.
+ * away from the chasm cut and touching a wall. Deterministic full scan; closest to `prefer` wins.
  */
 function findCaveShelf(world, prefer, { minY = 8, maxY = 26, minDistance = 14 } = {}) {
   let best = null;
@@ -189,7 +190,11 @@ function findChasmLedge(world, preferZ) {
 /** The forge: one worked-stone block with coals, a few steps from the spawn cairn. */
 function placeForge(world, info) {
   const spot = groundNear(world, Math.round(info.spawn.x) + 3, Math.round(info.spawn.z) + 3, 8);
-  const base = spot ?? { x: Math.round(info.spawn.x) + 3, y: Math.round(info.spawn.y) - 1, z: Math.round(info.spawn.z) + 3 };
+  const base = spot ?? {
+    x: Math.round(info.spawn.x) + 3,
+    y: Math.round(info.spawn.y) - 1,
+    z: Math.round(info.spawn.z) + 3,
+  };
   const forge = { x: base.x, y: base.y + 1, z: base.z };
   // Stand it on a stone slab so it is never perched on a slope.
   world.set(forge.x, base.y, forge.z, STONE);
@@ -202,7 +207,7 @@ function placeForge(world, info) {
 
 /**
  * Write the five finds, the tower and the forge into a generated world. Returns the sites in
- * teaching order plus the forge cell, and fills `info.heartstones` / `info.forge`.
+ * teaching order plus the forge cell, and fills info.heartstones / info.forge.
  */
 export function placeHeartstones(world, info) {
   const sites = [];
@@ -264,7 +269,11 @@ export function nextObjective(sites, playerPosition, beacon, { delivered = 0, de
   let nearest = null;
   for (const site of sites) {
     if (site.collected) continue;
-    const distance = Math.hypot(site.x + 0.5 - playerPosition.x, site.y + 0.5 - playerPosition.y, site.z + 0.5 - playerPosition.z);
+    const distance = Math.hypot(
+      site.x + 0.5 - playerPosition.x,
+      site.y + 0.5 - playerPosition.y,
+      site.z + 0.5 - playerPosition.z,
+    );
     if (!nearest || distance < nearest.distance) nearest = { ...site, distance, kind: 'heartstone' };
   }
   if (nearest) return nearest;
@@ -283,7 +292,11 @@ export function heartstoneInReach(sites, playerPosition) {
   let best = null;
   for (const site of sites) {
     if (site.collected) continue;
-    const distance = Math.hypot(site.x + 0.5 - playerPosition.x, site.y + 0.5 - playerPosition.y, site.z + 0.5 - playerPosition.z);
+    const distance = Math.hypot(
+      site.x + 0.5 - playerPosition.x,
+      site.y + 0.5 - playerPosition.y,
+      site.z + 0.5 - playerPosition.z,
+    );
     if (distance > COLLECT_RANGE) continue;
     if (!best || distance < best.distance) best = { site, distance };
   }

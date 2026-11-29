@@ -1,28 +1,31 @@
-// Reusable seeded randomness for LOADSTONE. Everything that needs "a random number" goes through
-// here so a seed reproduces the same valley, the same ore seams and the same staged screenshots.
-// No clock, no Math.random, no globals.
+// Seeded randomness for LOADSTONE.
+//
+// Every draw in the game — the valley, ore seams, tree placement, the staged screenshots — comes
+// from a generator made here. No clock, no Math.random, no module-level mutable state: a seed is a
+// promise that the same world comes back.
 
-/** Fold any integer or string into a well-spread unsigned 32-bit seed. */
+/** Fold an integer or a string into a well-spread 32-bit seed (FNV-1a, then an avalanche). */
 export function hashSeed(seed) {
-  let n = 2166136261;
+  let h = 2166136261;
   const text = String(seed);
   for (let i = 0; i < text.length; i += 1) {
-    n ^= text.charCodeAt(i);
-    n = Math.imul(n, 16777619);
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
   }
-  n ^= n >>> 16;
-  n = Math.imul(n, 2246822507);
-  n ^= n >>> 13;
-  return n >>> 0;
+  h ^= h >>> 16;
+  h = Math.imul(h, 2246822507);
+  h ^= h >>> 13;
+  return h >>> 0;
 }
 
 /**
- * Build a generator around a mulberry32 core. The state stays private: callers only get draws.
- * Returns `next` (float in [0,1)) plus the convenience draws the world code keeps wanting.
+ * Create a generator: a mulberry32 core with the handful of draws the world builder keeps asking
+ * for. The internal counter is private; callers only see results.
  */
 export function createRng(seed) {
   let state = hashSeed(seed);
 
+  /** Next float in [0, 1). */
   function next() {
     state = (state + 0x6d2b79f5) >>> 0;
     let t = state;
@@ -31,7 +34,7 @@ export function createRng(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
 
-  /** Whole number in [0, max). */
+  /** Integer in [0, max). */
   function int(max) {
     return Math.floor(next() * max);
   }
@@ -41,7 +44,7 @@ export function createRng(seed) {
     return min + next() * (max - min);
   }
 
-  /** Whole number in [min, max], both ends included. */
+  /** Integer in [min, max], inclusive on both ends. */
   function between(min, max) {
     return min + int(max - min + 1);
   }
@@ -51,12 +54,15 @@ export function createRng(seed) {
     return next() < p;
   }
 
-  /** A uniformly picked element of a non-empty array. */
+  /** One element of a non-empty array. */
   function pick(items) {
     return items[int(items.length)];
   }
 
-  /** A child generator keyed by label, so adding a feature cannot shift older features' draws. */
+  /**
+   * A child generator keyed by a label. Features draw from their own stream, so adding a new one
+   * later cannot shift the numbers older features already depend on.
+   */
   function fork(label) {
     return createRng(`${seed}:${label}`);
   }

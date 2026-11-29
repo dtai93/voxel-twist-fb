@@ -1,6 +1,6 @@
-// LOADSTONE's block kinds, in one table. Each kind carries the numbers the twist leans on: mass,
-// cantilever `span` and mining `hardness`. Every id, name and colour is original to this game.
-// Pure data plus the tiny predicates the renderer and simulation share.
+// LOADSTONE's block table: the one place that says what a block weighs, how far it can lean over
+// air, how long it takes to mine and which atlas tiles draw it. Names, colours and numbers are the
+// game's own. Pure data and tiny predicates shared by simulation, renderer and HUD.
 
 export const AIR = 0;
 export const GRASS = 1;
@@ -14,17 +14,17 @@ export const ORE = 8;
 export const BEDROCK = 9;
 export const LEAF = 10;
 export const BARK = 11;
-/** Goal pieces and furniture: not part of the ordinary building palette. */
+/** Goal pieces and furniture: outside the ordinary building palette. */
 export const HEARTSTONE = 12;
 export const FORGE = 13;
 export const FLAG = 14;
 
 /**
- * One record per id, in id order.
- * - `hardness`: seconds to mine (Infinity = never)
- * - `mass`: kilograms of load a block adds
- * - `span`: how many blocks it can cantilever over air before it must fall
- * - `tiles`: atlas slot names for its top, side and bottom faces
+ * One record per block id, in id order.
+ *   hardness — seconds of mining (Infinity means never)
+ *   mass     — kilograms of load the block adds
+ *   span     — how far it can cantilever over air before it must fall
+ *   tiles    — atlas tile names for its top, side and bottom faces
  */
 export const BLOCK_KINDS = [
   { id: AIR, key: 'air', name: 'Air', color: '#000000', hardness: 0, mass: 0, span: 0, solid: false, opaque: false, glow: false, tiles: null },
@@ -44,7 +44,7 @@ export const BLOCK_KINDS = [
   { id: FLAG, key: 'flag', name: 'Wayflag', color: '#f0b45a', hardness: 0.4, mass: 220, span: 2, solid: true, opaque: true, glow: true, tiles: { top: 'flag_top', side: 'flag', bottom: 'flag' } },
 ];
 
-/** Hotbar order: five kinds only, because the run is about load, not recipes. Flags are checkpoints. */
+/** Hotbar order. Five kinds only: this run is about load, not recipes. Flags mark checkpoints. */
 export const PLACEABLE_KINDS = [STONE, TIMBER, GIRDER, FLAG, LANTERN];
 
 /** The station that trades ember ore for girders. */
@@ -52,22 +52,22 @@ export const FORGE_KIND = FORGE;
 /** Iron is a carried resource, never a block id. */
 export const IRON = 'iron';
 
-/** The definition for a block id; unknown ids read as air. */
+/** Definition for a block id; unknown ids read as air. */
 export function blockKind(id) {
   return BLOCK_KINDS[id] ?? BLOCK_KINDS[AIR];
 }
 
-/** Does this block stop the player and hide whatever is behind it? */
+/** Does the block stop the player and hide what is behind it? */
 export function isSolid(id) {
   return blockKind(id).solid;
 }
 
-/** Does this block hide a neighbour's face? Glass and air do not. */
+/** Does the block hide a neighbour's face? Glass and air do not. */
 export function isOpaque(id) {
   return blockKind(id).opaque;
 }
 
-/** Is this block a light source, drawn unlit? */
+/** Is this block drawn unlit, as a light source? */
 export function isGlow(id) {
   return blockKind(id).glow;
 }
@@ -77,8 +77,8 @@ export function isMineable(id) {
   return id !== AIR && Number.isFinite(blockKind(id).hardness);
 }
 
-/** '#rrggbb' to [r, g, b] with each channel 0..1. */
+/** '#rrggbb' to [r, g, b] with each channel in 0..1. */
 export function colorToRgb(hex) {
-  const value = Number.parseInt(hex.slice(1), 16);
-  return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
+  const packed = Number.parseInt(hex.slice(1), 16);
+  return [((packed >> 16) & 255) / 255, ((packed >> 8) & 255) / 255, (packed & 255) / 255];
 }

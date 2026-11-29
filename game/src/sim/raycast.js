@@ -1,39 +1,39 @@
-// Voxel ray traversal (Amanatides & Woo). Walk the grid cell by cell from the eye and stop on the
-// first block that is not air; report which face we came in through so mining and placing agree.
-// Pure simulation, so the Node tests can aim without a browser.
+// Voxel ray traversal (Amanatides & Woo). Step the grid from the eye, cell by cell, and stop at the
+// first block that is not air; report the entered face so mining and placing agree. Pure simulation,
+// so the Node tests can aim without a browser.
 
 import { AIR } from './blocks.js';
 
 /**
  * Trace a ray through the block grid. `origin` and `direction` are {x, y, z}; the direction is
- * normalised here. Returns the touched block, its entered face normal and the distance, or null.
+ * normalised here. Returns the touched block with its entered face normal and the distance, or null.
  *
  * @returns {{x: number, y: number, z: number, nx: number, ny: number, nz: number,
  *            block: number, distance: number} | null}
  */
 export function raycastVoxel(world, origin, direction, maxDistance = 6) {
-  const len = Math.hypot(direction.x, direction.y, direction.z) || 1;
-  const dx = direction.x / len;
-  const dy = direction.y / len;
-  const dz = direction.z / len;
+  const length = Math.hypot(direction.x, direction.y, direction.z) || 1;
+  const dx = direction.x / length;
+  const dy = direction.y / length;
+  const dz = direction.z / length;
 
   let x = Math.floor(origin.x);
   let y = Math.floor(origin.y);
   let z = Math.floor(origin.z);
 
-  const sx = dx > 0 ? 1 : dx < 0 ? -1 : 0;
-  const sy = dy > 0 ? 1 : dy < 0 ? -1 : 0;
-  const sz = dz > 0 ? 1 : dz < 0 ? -1 : 0;
+  const stepX = dx > 0 ? 1 : dx < 0 ? -1 : 0;
+  const stepY = dy > 0 ? 1 : dy < 0 ? -1 : 0;
+  const stepZ = dz > 0 ? 1 : dz < 0 ? -1 : 0;
 
-  // Distance the ray covers to cross a whole cell on each axis.
-  const dxCell = sx === 0 ? Infinity : Math.abs(1 / dx);
-  const dyCell = sy === 0 ? Infinity : Math.abs(1 / dy);
-  const dzCell = sz === 0 ? Infinity : Math.abs(1 / dz);
+  // How far the ray travels to cross one whole cell on each axis.
+  const strideX = stepX === 0 ? Infinity : Math.abs(1 / dx);
+  const strideY = stepY === 0 ? Infinity : Math.abs(1 / dy);
+  const strideZ = stepZ === 0 ? Infinity : Math.abs(1 / dz);
 
-  // Distance to the first cell boundary on each axis.
-  let nextX = sx === 0 ? Infinity : (sx > 0 ? x + 1 - origin.x : origin.x - x) / Math.abs(dx);
-  let nextY = sy === 0 ? Infinity : (sy > 0 ? y + 1 - origin.y : origin.y - y) / Math.abs(dy);
-  let nextZ = sz === 0 ? Infinity : (sz > 0 ? z + 1 - origin.z : origin.z - z) / Math.abs(dz);
+  // How far to the first cell boundary on each axis.
+  let nextX = stepX === 0 ? Infinity : (stepX > 0 ? x + 1 - origin.x : origin.x - x) / Math.abs(dx);
+  let nextY = stepY === 0 ? Infinity : (stepY > 0 ? y + 1 - origin.y : origin.y - y) / Math.abs(dy);
+  let nextZ = stepZ === 0 ? Infinity : (stepZ > 0 ? z + 1 - origin.z : origin.z - z) / Math.abs(dz);
 
   let nx = 0;
   let ny = 0;
@@ -45,26 +45,26 @@ export function raycastVoxel(world, origin, direction, maxDistance = 6) {
     if (block !== AIR) return { x, y, z, nx, ny, nz, block, distance };
 
     if (nextX <= nextY && nextX <= nextZ) {
-      x += sx;
+      x += stepX;
       distance = nextX;
-      nextX += dxCell;
-      nx = -sx;
+      nextX += strideX;
+      nx = -stepX;
       ny = 0;
       nz = 0;
     } else if (nextY <= nextZ) {
-      y += sy;
+      y += stepY;
       distance = nextY;
-      nextY += dyCell;
+      nextY += strideY;
       nx = 0;
-      ny = -sy;
+      ny = -stepY;
       nz = 0;
     } else {
-      z += sz;
+      z += stepZ;
       distance = nextZ;
-      nextZ += dzCell;
+      nextZ += strideZ;
       nx = 0;
       ny = 0;
-      nz = -sz;
+      nz = -stepZ;
     }
   }
   return null;

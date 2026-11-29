@@ -1,9 +1,10 @@
-// Turning lost stability into motion. After an edit the load field is re-solved only around that
-// edit (sim/stability.js); every cell that comes out unsupported leaves the grid and becomes a
-// piece of debris with its own velocity. Debris can hit the player, and when it lands it either
-// settles as rubble (if that spot would hold it) or shatters into dust. Mining a pillar therefore
-// drops what it carried, and that fall can shake the next block loose: the cascade repeats until
-// the region agrees with itself again.
+// Turning lost stability into motion.
+//
+// After an edit the load field is re-solved only around that edit (sim/stability.js); every cell
+// that comes out unsupported leaves the grid and becomes a piece of debris with its own velocity.
+// Debris can hit the player, and when it lands it either settles as rubble (if that spot would hold
+// it) or shatters into dust. Mining a pillar therefore drops what it carried, and that fall can
+// shake the next block loose: the cascade repeats until the region agrees with itself again.
 //
 // Work is budgeted: at most COLLAPSE_BUDGET blocks leave the world per step and the rest wait in a
 // pending set, so a big failure never blows a frame. Cells and hashes are ordered, so identical
@@ -20,13 +21,13 @@ import {
   scanUnsupported,
 } from './stability.js';
 
-/** Blocks removed per simulation step; leftover falling cells are queued for next step. */
+/** Blocks removed per simulation step; leftover falling cells wait for the next step. */
 export const COLLAPSE_BUDGET = 220;
-/** Debris pieces allowed in the air at once; any more shatter on the spot. */
+/** Debris pieces allowed in the air at once; any beyond this shatter on the spot. */
 export const MAX_DEBRIS = 480;
 export const DEBRIS_GRAVITY = 32;
 export const DEBRIS_MAX_FALL = 48;
-const LANDING_RADIUS = 0.01;
+const LANDING_PROBE = 0.01;
 
 /** Too brittle to survive a fall: these burst instead of becoming rubble. */
 const SHATTER_KINDS = new Set([GLASS, LANTERN, LEAF]);
@@ -40,15 +41,19 @@ const NEIGHBOUR_STEPS = [
   [0, 1, 0],
 ];
 
-/** Deterministic 0..1 hash of a cell: scatter seeded by where the block stood. */
+/** Deterministic 0..1 hash of a cell: debris scatter seeded by where the block stood. */
 function cellHash(x, y, z, seed, salt) {
-  let h = Math.imul(x + 17, 374761393) + Math.imul(y + 31, 668265263) + Math.imul(z + 47, 1442695041) + Math.imul(seed + salt, 2246822519);
+  let h =
+    Math.imul(x + 17, 374761393) +
+    Math.imul(y + 31, 668265263) +
+    Math.imul(z + 47, 1442695041) +
+    Math.imul(seed + salt, 2246822519);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
 /**
- * One collapse system per world/field pair. `onEvent` gets
+ * One collapse system per world/field pair. `onEvent` receives
  * { type: 'collapse' | 'land' | 'shatter' | 'hit', x, y, z, id, amount?, natural? }.
  */
 export function createCollapseSystem({ world, field, seed = 1, onEvent = () => {} }) {
@@ -61,7 +66,7 @@ export function createCollapseSystem({ world, field, seed = 1, onEvent = () => {
     pending.add(world.indexOf(x, y, z));
   }
 
-  /** Report an edited cell: it and its neighbours are re-checked next step. */
+  /** Report an edited cell: it and its six neighbours are re-checked next step. */
   function notifyEdit(x, y, z) {
     queueCell(x, y, z);
     for (const [dx, dy, dz] of NEIGHBOUR_STEPS) queueCell(x + dx, y + dy, z + dz);
@@ -86,7 +91,7 @@ export function createCollapseSystem({ world, field, seed = 1, onEvent = () => {
       rounds += 1;
       stats.checks += 1;
       // Seeded cells matter as much as moved values: a block already at zero (queued by a refresh
-      // or left from the last budget step) would otherwise never be noticed.
+      // or left over from the last budget step) would otherwise never be noticed.
       const candidates = new Set();
       for (const cell of work) {
         if (world.inBounds(cell.x, cell.y, cell.z)) candidates.add(world.indexOf(cell.x, cell.y, cell.z));
@@ -119,7 +124,9 @@ export function createCollapseSystem({ world, field, seed = 1, onEvent = () => {
         field.values[index] = 0;
         spawnDebris(cell, id, wasNatural);
         next.push(cell);
-        for (const [dx, dy, dz] of NEIGHBOUR_STEPS) next.push({ x: cell.x + dx, y: cell.y + dy, z: cell.z + dz });
+        for (const [dx, dy, dz] of NEIGHBOUR_STEPS) {
+          next.push({ x: cell.x + dx, y: cell.y + dy, z: cell.z + dz });
+        }
         removed += 1;
         stats.collapsed += 1;
       }
@@ -160,16 +167,16 @@ export function createCollapseSystem({ world, field, seed = 1, onEvent = () => {
   }
 
   /** Settle or shatter one piece on the first solid cell beneath it. */
-  function land(index, d, cellX, cellY, cellZ, player) {
+  function land(index, piece, cellX, cellY, cellZ, player) {
     debris.splice(index, 1);
-    const id = d.id;
+    const id = piece.id;
     const restY = cellY + 1;
     const open = world.inBounds(cellX, restY, cellZ) && world.get(cellX, restY, cellZ) === AIR;
     const wouldHold = open && predictStability(field, cellX, restY, cellZ, id) >= UNSUPPORTED_BELOW;
     const hitsPlayer = player ? blockOverlapsPlayer(player, cellX, restY, cellZ) : false;
     if (SHATTER_KINDS.has(id) || !open || !wouldHold || hitsPlayer) {
       stats.shattered += 1;
-      onEvent({ type: 'shatter', x: d.x, y: d.y, z: d.z, id });
+      onEvent({ type: 'shatter', x: piece.x, y: piece.y, z: piece.z, id });
       return;
     }
     world.set(cellX, restY, cellZ, id);
@@ -181,33 +188,33 @@ export function createCollapseSystem({ world, field, seed = 1, onEvent = () => {
   /** Move every piece; test the player, the ground and the world edges. */
   function updateDebris(dt, player) {
     for (let index = debris.length - 1; index >= 0; index -= 1) {
-      const d = debris[index];
-      d.age += dt;
-      d.vy = Math.max(d.vy - DEBRIS_GRAVITY * dt, -DEBRIS_MAX_FALL);
-      d.x += d.vx * dt;
-      d.y += d.vy * dt;
-      d.z += d.vz * dt;
-      d.rot += d.spin * dt;
+      const piece = debris[index];
+      piece.age += dt;
+      piece.vy = Math.max(piece.vy - DEBRIS_GRAVITY * dt, -DEBRIS_MAX_FALL);
+      piece.x += piece.vx * dt;
+      piece.y += piece.vy * dt;
+      piece.z += piece.vz * dt;
+      piece.rot += piece.spin * dt;
 
-      const cellX = Math.floor(d.x);
-      const cellY = Math.floor(d.y);
-      const cellZ = Math.floor(d.z);
+      const cellX = Math.floor(piece.x);
+      const cellY = Math.floor(piece.y);
+      const cellZ = Math.floor(piece.z);
       if (cellX < 0 || cellZ < 0 || cellX >= world.width || cellZ >= world.depth || cellY < 0) {
         debris.splice(index, 1);
         stats.shattered += 1;
-        onEvent({ type: 'shatter', x: d.x, y: d.y, z: d.z, id: d.id });
+        onEvent({ type: 'shatter', x: piece.x, y: piece.y, z: piece.z, id: piece.id });
         continue;
       }
 
-      if (!d.hitPlayer && player && blockOverlapsPlayer(player, cellX, cellY, cellZ)) {
-        d.hitPlayer = true;
-        const amount = Math.min(34, Math.max(6, Math.round(4 - d.vy * 0.5)));
-        onEvent({ type: 'hit', amount, x: d.x, y: d.y, z: d.z, id: d.id, natural: d.natural });
+      if (!piece.hitPlayer && player && blockOverlapsPlayer(player, cellX, cellY, cellZ)) {
+        piece.hitPlayer = true;
+        const amount = Math.min(34, Math.max(6, Math.round(4 - piece.vy * 0.5)));
+        onEvent({ type: 'hit', amount, x: piece.x, y: piece.y, z: piece.z, id: piece.id, natural: piece.natural });
       }
 
-      const belowY = Math.floor(d.y - 0.5 - LANDING_RADIUS);
-      if (belowY >= 0 && world.solidAt(cellX, belowY, cellZ)) land(index, d, cellX, belowY, cellZ, player);
-      else if (world.solidAt(cellX, cellY, cellZ)) land(index, d, cellX, cellY, cellZ, player);
+      const belowY = Math.floor(piece.y - 0.5 - LANDING_PROBE);
+      if (belowY >= 0 && world.solidAt(cellX, belowY, cellZ)) land(index, piece, cellX, belowY, cellZ, player);
+      else if (world.solidAt(cellX, cellY, cellZ)) land(index, piece, cellX, cellY, cellZ, player);
     }
   }
 

@@ -1,5 +1,6 @@
 // The player's body: an axis-aligned box that walks, sprints, jumps and falls, with gravity and
-// per-axis collision against solid blocks. Pure simulation, no camera and no DOM, so tests can walk.
+// per-axis collision against solid blocks. Pure simulation — no camera, no DOM — so the tests can
+// walk a body around without a browser.
 
 export const PLAYER_RADIUS = 0.3;
 export const PLAYER_HEIGHT = 1.78;
@@ -11,7 +12,7 @@ export const GRAVITY = 26;
 export const TERMINAL_FALL = 58;
 export const RESPAWN_Y = 1.5;
 
-// A box exactly touching a block rests on it rather than being inside it: test a hair smaller.
+// A box exactly touching a block rests on it rather than being inside it: probe a hair smaller.
 const EPSILON = 1e-4;
 
 /** A fresh player at a spawn, facing yaw radians with the given pitch. */
@@ -107,9 +108,9 @@ function sweepAxis(player, world, axis, amount) {
 }
 
 /**
- * Advance the body by `dt` seconds. `input` carries forward/strafe in -1..1 plus jump and sprint;
- * movement is relative to `player.yaw` and gravity always pulls down. Returns what happened, for
- * the caller's landing dust and footsteps.
+ * Advance the body by dt seconds. `input` carries forward/strafe in -1..1 plus jump and sprint;
+ * movement is relative to player.yaw and gravity always pulls down. Returns what happened, so the
+ * caller can play landing dust and footsteps.
  */
 export function stepPlayer(player, world, input, dt) {
   const forward = Math.max(-1, Math.min(1, input.forward ?? 0));
