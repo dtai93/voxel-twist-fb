@@ -14,7 +14,7 @@ const SUN_COLOR = 0xfff4c9;
 const FOG_COLOR = 0xf5b183;
 
 /** Unit vector toward the sun: low, west of the beacon, so the far rim glows and near faces shade. */
-export const SUN_DIRECTION = new THREE.Vector3(0.62, 0.2, -0.45).normalize();
+export const SUN_DIRECTION = new THREE.Vector3(0.62, 0.14, -0.45).normalize();
 
 /**
  * A huge inverted sphere with a horizon-to-zenith gradient, a broad warm glow and a hard sun disc.
@@ -85,7 +85,7 @@ export function createRenderScene(canvas) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   // Filmic tone mapping keeps the sun from clipping to white while the shadow side stays open.
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.34;
+  renderer.toneMappingExposure = 1.4;
   renderer.setClearColor(FOG_COLOR, 1);
 
   const scene = new THREE.Scene();
@@ -100,11 +100,11 @@ export function createRenderScene(canvas) {
   scene.add(sky);
 
   // Warm sky bounce and a dark warm ground bounce: lit faces read gold, shade reads cool brown.
-  const hemi = new THREE.HemisphereLight(0xffe6c2, 0x5c4a3a, 1.42);
+  const hemi = new THREE.HemisphereLight(0xffe6c2, 0x5c4a3a, 1.5);
   scene.add(hemi);
 
   // The key: a low warm sun from the west, bright enough to separate every block face.
-  const sun = new THREE.DirectionalLight(0xffd79a, 3.6);
+  const sun = new THREE.DirectionalLight(0xffd79a, 4.1);
   sun.position.copy(SUN_DIRECTION).multiplyScalar(140);
   scene.add(sun);
 

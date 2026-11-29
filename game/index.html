@@ -319,18 +319,18 @@
     cursor: pointer;
   }
   .title-card {
-    width: 100%; max-width: 1240px; padding: 4.2vh 40px 3vh;
-    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-    text-align: center;
+    width: 100%; max-width: 1320px; padding: 4.5vh 52px 3vh;
+    display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between;
+    text-align: left;
   }
-  .title-hero { display: flex; flex-direction: column; align-items: center; }
+  .title-hero { display: flex; flex-direction: column; align-items: flex-start; max-width: 760px; }
   .title-kicker {
     font-size: 18px; letter-spacing: 0.44em; text-transform: uppercase;
     color: #ffe0ad; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9), 0 0 20px rgba(255, 150, 60, 0.35);
   }
   .title-name {
     margin: 4px 0 0; font-family: Georgia, "Times New Roman", serif; font-weight: 400;
-    font-size: clamp(92px, 13vw, 196px); letter-spacing: 0.11em; text-indent: 0.11em; line-height: 0.98;
+    font-size: clamp(84px, 10.5vw, 158px); letter-spacing: 0.06em; text-indent: 0.06em; line-height: 1;
     color: #fff6df;
     text-shadow:
       0 0 18px rgba(255, 200, 120, 0.55),
@@ -338,18 +338,18 @@
       0 6px 18px rgba(40, 12, 0, 0.75),
       0 18px 60px rgba(0, 0, 0, 0.55);
   }
-  .title-rule { width: 160px; height: 2px; margin: 12px auto 10px; background: linear-gradient(90deg, rgba(255, 190, 110, 0), #ffc46b, rgba(255, 190, 110, 0)); }
+  .title-rule { width: 150px; height: 2px; margin: 10px 0 8px; background: linear-gradient(90deg, rgba(255, 190, 110, 0), #ffc46b, rgba(255, 190, 110, 0)); }
   .title-twist {
-    margin: 0 auto; max-width: 34ch; font-family: Georgia, "Times New Roman", serif; font-style: italic;
-    font-size: 32px; line-height: 1.3; color: #ffc27a;
+    margin: 0; max-width: 25ch; font-family: Georgia, "Times New Roman", serif; font-style: italic;
+    font-size: 30px; line-height: 1.3; color: #ffc27a;
     text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 26px rgba(255, 140, 50, 0.45);
   }
   .title-goal {
-    margin: 10px auto 0; max-width: 52ch; font-size: 24px; line-height: 1.4; font-weight: 600;
+    margin: 8px 0 0; max-width: 50ch; font-size: 22px; line-height: 1.4; font-weight: 600;
     color: #fff1d6; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
   }
   .title-play {
-    margin: 18px auto 0; display: inline-block; padding: 16px 52px; cursor: pointer;
+    margin: 16px 0 0; display: inline-block; padding: 16px 52px; cursor: pointer;
     border: 2px solid #ffc46b; border-radius: 999px;
     font: inherit; font-size: 22px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase;
     color: #2a1606; background: linear-gradient(180deg, #ffd98f, #ffb44e);
@@ -357,7 +357,7 @@
   }
   .title-play:hover { background: linear-gradient(180deg, #ffe6ad, #ffc367); box-shadow: 0 0 46px rgba(255, 180, 70, 0.75), 0 8px 24px rgba(0, 0, 0, 0.45); }
   .title-hints {
-    display: flex; flex-wrap: nowrap; justify-content: center; gap: 8px 18px;
+    display: flex; flex-wrap: nowrap; justify-content: center; gap: 8px 18px; align-self: center;
     padding: 9px 18px; border-radius: 999px; background: rgba(20, 12, 8, 0.55);
     border: 1px solid rgba(255, 190, 110, 0.3);
     font-size: 18px; letter-spacing: 0.02em; color: rgba(255, 240, 215, 0.86);

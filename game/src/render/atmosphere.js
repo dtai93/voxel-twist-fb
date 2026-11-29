@@ -31,25 +31,25 @@ export function createAtmosphere({ scene, world, sunDirection }) {
   const cloudMaterial = new THREE.MeshBasicMaterial({
     color: 0xffd9c2,
     transparent: true,
-    opacity: 0.34,
+    opacity: 0.3,
     depthWrite: false,
     fog: false,
   });
   const clouds = new THREE.InstancedMesh(cloudGeometry, cloudMaterial, CLOUD_COUNT * 3);
   clouds.name = 'cloud-banks';
-  clouds.frustumCulled = false;
+    clouds.frustumCulled = false;
   clouds.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   scene.add(clouds);
 
   const cloudSeeds = [];
   for (let i = 0; i < CLOUD_COUNT; i += 1) {
     cloudSeeds.push({
-      x: -40 + hash(i, 1) * 190,
-      y: 74 + hash(i, 2) * 22,
-      z: -30 + hash(i, 3) * 170,
-      length: 12 + hash(i, 4) * 20,
-      breadth: 5 + hash(i, 5) * 8,
-      height: 0.9 + hash(i, 6) * 1.2,
+      x: -90 + hash(i, 1) * 280,
+      y: 96 + hash(i, 2) * 26,
+      z: -90 + hash(i, 3) * 260,
+      length: 9 + hash(i, 4) * 15,
+      breadth: 4 + hash(i, 5) * 6,
+      height: 0.5 + hash(i, 6) * 0.7,
       speed: 0.5 + hash(i, 7) * 0.7,
       drift: hash(i, 8) * Math.PI * 2,
     });
@@ -132,7 +132,7 @@ export function createAtmosphere({ scene, world, sunDirection }) {
 
     let slab = 0;
     for (const cloud of cloudSeeds) {
-      const x = ((cloud.x + clock * cloud.speed + 200) % 230) - 60;
+      const x = ((cloud.x + clock * cloud.speed + 300) % 360) - 120;
       const bob = Math.sin(clock * 0.12 + cloud.drift) * 1.4;
       for (const part of CLOUD_SLABS) {
         cloudDummy.position.set(

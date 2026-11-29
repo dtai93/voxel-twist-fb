@@ -69,8 +69,8 @@ export function frameTitleView(camera, world, time = 0) {
   // alive behind the menu without moving the composition.
   const sway = Math.sin(time * 0.16) * 1.6;
   const lift = Math.sin(time * 0.23) * 0.9;
-  const from = { x: 24 + sway, y: 47 + lift, z: 78 - sway * 0.4 };
-  const to = { x: 64, y: 32, z: 46 };
+  const from = { x: 22 + sway, y: 50 + lift, z: 80 - sway * 0.4 };
+  const to = { x: 60, y: 48, z: 34 };
   aimCamera(camera, from, to);
 }
 
@@ -149,10 +149,14 @@ function stageLensShot(context) {
   const ghostCell = { x: bridge.startLipX + 11, y: deck, z };
   const ghostValue = predictStability(field, ghostCell.x, ghostCell.y, ghostCell.z, TIMBER);
 
-  // Stand at the near lip, just off the deck's south edge, looking along the span: the drop opens
-  // on the left, the tinted span recedes to the right, and the failing timber tip with its red ghost
-  // hangs against the far wall.
-  placePlayer(player, camera, bridge.startLipX - 1.5, deck + 1, z + 3.2, -1.16, -0.2, 1);
+  // A three-quarter view from above the near lip: the whole span crosses the gorge in one diagonal,
+  // the drop opens on the left, and the failing timber tip with its red ghost hangs over air.
+  placePlayer(player, camera, bridge.startLipX - 1, deck + 1, z + 5, -1.1, -0.2, 1);
+  aimCamera(
+    camera,
+    { x: bridge.startLipX - 1, y: deck + 8, z: z + 12 },
+    { x: bridge.startLipX + 10, y: deck, z: z - 2 },
+  );
   hud.setSlot(1);
 
   run.hearts = 2;
@@ -377,8 +381,8 @@ function stageVictoryShot({ world, player, hud, camera, screens, run, inventory,
   // South of the bridge and a little above it: the deck and its arch fill the lower left, the lit
   // tower stands clear of the card on the right.
   const midX = (bridge.x0 + bridge.x1) / 2;
-  const from = { x: bridge.x0 - 8, y: bridge.deck + 10, z: bridge.z - 18 };
-  const to = { x: midX + 5, y: bridge.deck - 2, z: bridge.z + 2 };
+  const from = { x: bridge.x0 + 4, y: bridge.deck + 10, z: bridge.z + 26 };
+  const to = { x: bridge.x0 + 16, y: bridge.deck + 1, z: bridge.z - 1 };
   placePlayer(player, camera, from.x, from.y - PLAYER_EYE_HEIGHT, from.z, 0, 0, 4);
   aimCamera(camera, from, to);
 

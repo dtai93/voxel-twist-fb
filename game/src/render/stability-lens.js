@@ -51,7 +51,7 @@ export function stabilityColor(value) {
 /** A held block is a faint breath of green; a failing one is a red warning you cannot miss. */
 function stabilityAlpha(value) {
   const t = Math.max(0, Math.min(1, value / 100));
-  return 0.34 + 0.6 * Math.pow(1 - t, 2.4);
+  return 0.4 + 0.55 * Math.pow(1 - t, 2.4);
 }
 
 /**
