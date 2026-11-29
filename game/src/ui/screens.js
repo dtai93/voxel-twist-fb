@@ -105,13 +105,28 @@ export function createScreens(root) {
   overCard.append(element('div', 'end-kicker', 'The valley keeps its load'));
   overCard.append(element('h2', 'end-title', 'Run over'));
   const overReason = element('p', 'end-reason', 'Fell into the chasm');
+  const overWhy = element('p', 'end-why', '');
   const overScore = element('div', 'end-score');
   const overScoreValue = element('span', 'end-score-value', '0');
   const overBest = element('span', 'end-best', 'best 0');
   overScore.append(overScoreValue, overBest);
+  const overGrade = element('div', 'end-grade');
+  const overGradeLetter = element('span', 'grade-letter', 'C');
+  const overGradeBlurb = element('span', 'grade-blurb', '');
+  overGrade.append(overGradeLetter, overGradeBlurb);
+  const overMedals = element('div', 'end-medals');
   const overStats = element('div', 'score-table');
   const overRestart = element('p', 'end-restart', 'Press R to restart');
-  overCard.append(overReason, overScore, overStats, element('p', 'screen-twist', TWIST_SENTENCE), overRestart);
+  overCard.append(
+    overReason,
+    overWhy,
+    overScore,
+    overGrade,
+    overMedals,
+    overStats,
+    element('p', 'screen-twist', TWIST_SENTENCE),
+    overRestart,
+  );
   gameover.appendChild(overCard);
 
   // ---- Victory ------------------------------------------------------------------------------
@@ -125,9 +140,14 @@ export function createScreens(root) {
   const winScoreValue = element('span', 'end-score-value', '0');
   const winBest = element('span', 'end-best', 'best 0');
   winScore.append(winScoreValue, winBest);
+  const winGrade = element('div', 'end-grade');
+  const winGradeLetter = element('span', 'grade-letter', 'S');
+  const winGradeBlurb = element('span', 'grade-blurb', '');
+  winGrade.append(winGradeLetter, winGradeBlurb);
+  const winMedals = element('div', 'end-medals');
   const winStats = element('div', 'score-table');
   const winRestart = element('p', 'end-restart', 'Press R to play again');
-  winCard.append(winScore, winStats, element('p', 'screen-twist', TWIST_SENTENCE), winRestart);
+  winCard.append(winScore, winGrade, winMedals, winStats, element('p', 'screen-twist', TWIST_SENTENCE), winRestart);
   victory.appendChild(winCard);
 
   // ---- Pointer-lock note --------------------------------------------------------------------
@@ -159,11 +179,16 @@ export function createScreens(root) {
     for (const [key, node] of Object.entries(screens)) node.hidden = key !== name;
   }
 
-  /** Fill the game-over card: reason, score, best and what the run managed. */
-  function setGameOver({ reason, score, best, delivered, seconds, collected = 0 }) {
+  /** Fill the game-over card: reason, why, score, grade, medals and what the run managed. */
+  function setGameOver({ reason, why, score, best, delivered, seconds, collected = 0, grade, medals = [] }) {
     overReason.textContent = reason;
+    overWhy.textContent = why ?? '';
+    overWhy.hidden = !why;
     overScoreValue.textContent = String(score);
     overBest.textContent = `best ${best}`;
+    overGradeLetter.textContent = grade?.grade ?? 'C';
+    overGradeBlurb.textContent = grade?.blurb ?? '';
+    overMedals.replaceChildren(...medalRows(medals));
     overStats.replaceChildren(
       statLine('Heartstones delivered', `${delivered} / 5`),
       statLine('Heartstones found', String(collected)),
@@ -171,10 +196,25 @@ export function createScreens(root) {
     );
   }
 
-  /** Fill the victory card from the run module's breakdown. */
-  function setVictory({ breakdown, best, seconds }) {
+  /** Build one row per medal, lit when earned, with the number behind it. */
+  function medalRows(medals) {
+    return medals.map((medal) => {
+      const row = element('div', 'medal');
+      row.dataset.earned = medal.earned ? 'yes' : 'no';
+      row.append(element('span', 'medal-mark', medal.earned ? '★' : '☆'));
+      row.append(element('span', 'medal-label', medal.label));
+      row.append(element('span', 'medal-note', medal.note));
+      return row;
+    });
+  }
+
+  /** Fill the victory card from the run module's breakdown, with grade and medals. */
+  function setVictory({ breakdown, best, seconds, grade, medals = [] }) {
     winScoreValue.textContent = String(breakdown.total);
     winBest.textContent = `best ${best}`;
+    winGradeLetter.textContent = grade?.grade ?? 'S';
+    winGradeBlurb.textContent = grade?.blurb ?? '';
+    winMedals.replaceChildren(...medalRows(medals));
     winStats.replaceChildren(
       statLine('Heartstones delivered', `${breakdown.heartstones} × 250 = ${breakdown.heartstonePoints}`),
       statLine('Blocks placed', `${breakdown.blocksPlaced} × 2 = ${breakdown.placedPoints}`),

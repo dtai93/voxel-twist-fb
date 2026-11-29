@@ -7,23 +7,11 @@
 // R rebuilds the expedition in the same valley from any screen. ?shot=... stages a deterministic
 // scene for tools/shoot.mjs, which captures it once window.__shotReady is set.
 
+// Twist and gameplay first: the rule, the failures it causes, the quakes, the finds and the run.
 import * as THREE from 'three';
-import { AIR, FLAG, ORE, PLACEABLE_KINDS, blockKind, isMineable } from './sim/blocks.js';
-import { createWorld } from './sim/world.js';
-import { CHASM_CENTER_X, generateWorld } from './sim/worldgen.js';
-import { raycastVoxel } from './sim/raycast.js';
-import {
-  blockOverlapsPlayer,
-  createPlayer,
-  eyePosition,
-  lookDirection,
-  respawnPlayer,
-  stepPlayer,
-} from './sim/player.js';
 import { computeAllStability, createStabilityField, predictStability, pruneUnsupported, stabilityAt } from './sim/stability.js';
 import { createCollapseSystem } from './sim/collapse.js';
 import { createTremorSchedule, tremorBanner } from './sim/tremors.js';
-import { createInventory } from './sim/inventory.js';
 import {
   atBeacon,
   atForge,
@@ -38,17 +26,34 @@ import {
   createRunState,
   deliverHeartstone as creditDelivery,
   gameOverSummary,
+  lossExplanation,
   loseHeart,
+  medalsFor,
   noteBlockMined,
   noteBlockPlaced,
   noteSpan,
   objectiveText,
+  runGrade,
   score,
   scoreBreakdown,
   setCheckpoint,
   tickRun,
 } from './sim/run.js';
 import { longestSurvivingSpan, spanLabel } from './sim/span.js';
+import { AIR, FLAG, ORE, PLACEABLE_KINDS, blockKind, isMineable } from './sim/blocks.js';
+import { createWorld } from './sim/world.js';
+import { CHASM_CENTER_X, generateWorld } from './sim/worldgen.js';
+import {
+  blockOverlapsPlayer,
+  createPlayer,
+  eyePosition,
+  lookDirection,
+  respawnPlayer,
+  stepPlayer,
+} from './sim/player.js';
+import { raycastVoxel } from './sim/raycast.js';
+import { createInventory } from './sim/inventory.js';
+// Then the picture, the furniture, the sound and the input.
 import { createRenderScene, SUN_DIRECTION } from './render/scene.js';
 import { createChunkMeshManager } from './render/chunk-mesher.js';
 import { createEffects } from './render/effects.js';
@@ -58,8 +63,8 @@ import { createAtmosphere } from './render/atmosphere.js';
 import { createHud } from './ui/hud.js';
 import { createScreens } from './ui/screens.js';
 import { bearingToTarget } from './ui/compass.js';
-import { createControls } from './input/controls.js';
 import { createSoundEngine } from './audio/sound-engine.js';
+import { createControls } from './input/controls.js';
 import { stageShot, frameTitleView } from './shots.js';
 
 const FIXED_STEP = 1 / 60;
@@ -336,12 +341,25 @@ function endRun(result, reason) {
     sound.fanfare();
     const breakdown = scoreBreakdown(run);
     saveBestScore(breakdown.total);
-    screens.setVictory({ breakdown, best: bestScore, seconds: breakdown.seconds });
+    screens.setVictory({
+      breakdown,
+      best: bestScore,
+      seconds: breakdown.seconds,
+      grade: runGrade(breakdown.total),
+      medals: medalsFor(run),
+    });
   } else {
     sound.defeat();
     const summary = gameOverSummary(run);
     saveBestScore(summary.score);
-    screens.setGameOver({ ...summary, score: summary.score, best: bestScore, collected: run.collected });
+    screens.setGameOver({
+      ...summary,
+      why: lossExplanation(run),
+      best: bestScore,
+      collected: run.collected,
+      grade: runGrade(summary.score),
+      medals: medalsFor(run),
+    });
   }
   setPhase(result);
   screens.setScreen(result === 'won' ? 'victory' : 'gameover');

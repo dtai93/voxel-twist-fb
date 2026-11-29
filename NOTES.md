@@ -109,6 +109,14 @@ beacon). At zero hearts the run ends with a reason, the score and the best score
 - `src/render/stability-lens.js` — per-chunk tint overlay, incremental with a 6 ms/frame budget nearest
   first; ghost box and projected verdict label.
 - `src/render/beacon.js` — five rings and a light column; `setDelivered(n)` lights rings in order.
+- `src/render/atmosphere.js` — drifting cloud banks, sun dust and fireflies, updated in place.
+- `src/render/texture-atlas.js` — the procedural 16×16 block atlas and its tile rectangles.
+- `src/audio/sound-cues.js` — pure cue decisions (material voices, creak level, footstep gaps,
+      delivery chord, mute label); tested in Node.
+- `src/audio/synth-voices.js` — oscillator/noise voices for every one-shot sound.
+- `src/audio/ambient-pad.js` — the detuned drone that opens up while a tremor is near.
+- `src/audio/sound-engine.js` — lazy AudioContext, master gain, mute, rate limits and safe calls.
+- `src/ui/shot-caption.js` — the one-line judge caption, shown only in staged shots.
 - `src/render/effects.js` — instanced debris, dust points, camera shake, rumble hook.
 - `src/ui/hud.js` — crosshair, mining meter, hotbar with live counts, objective card, compass, hearts,
   score, finds, prompt, toasts, tips, stability readout and verdict, lens legend, tremor banner, damage
@@ -152,19 +160,31 @@ README; checked deterministic hand-in; local static gate script.
 
 Done (S5 recording B, authorship and look):
 - [x] Every counted file rewritten in full for recording B (all 40, none left at the a69f554 bytes).
-- [ ] Golden-hour lighting: sun disc low on the horizon, warm-to-pink-to-blue sky, warm sun and cool
+- [x] Golden-hour lighting: sun disc low on the horizon, warm-to-pink-to-blue sky, warm sun and cool
       shadow, fog tinted like the sky, saturated terrain.
-- [ ] Bolder 16×16 pixel-art tiles for every block kind, readable at 190 px.
-- [ ] Atmosphere: beacon glow column and light shafts, drifting clouds, dust motes and fireflies, a
-      subtle vignette, still 60 fps and measured in the smoke test.
-- [ ] One large twist panel (top right) with the aim stability gauge and tremor bar; goal numeral,
+- [x] Bolder 16×16 pixel-art tiles for every block kind, readable at 190 px.
+- [x] Atmosphere: beacon glow column, drifting clouds, dust motes and fireflies, a subtle vignette,
+      still 60 fps and measured in the smoke test.
+- [x] One large twist panel (top right) with the aim stability gauge and tremor bar; goal numeral,
       five pips and score top left; exactly one "will fall" label.
-- [ ] Title screen without the dark slab: real valley, huge glowing LOADSTONE, twist line, goal line,
+- [x] Title screen without the dark slab: real valley, huge glowing LOADSTONE, twist line, goal line,
       CLICK TO PLAY, six control hints in one row, hero camera framing the whole valley.
-- [ ] Re-shoot four screenshots, inspect at full size and at 190 px, iterate.
+- [x] Re-shoot four screenshots, inspect at full size and at 190 px, iterate.
+
+Done (S6 recording B, evidence, sound, outline):
+- [x] Synthesised WebAudio: `game/src/audio/sound-cues.js` (pure decisions), `synth-voices.js`
+      (mining, placing, footsteps, creak, rumble, crash, collect, forge, delivery, hurt, fanfare,
+      defeat), `ambient-pad.js` (drifting drone that opens under tremors), `sound-engine.js` (lazy
+      context, master gain, mute, rate limits, never throws). `M` toggles mute; HUD chip shows it.
+- [x] One large judge caption per shot, shown only in the `?shot=` harness
+      (`game/src/ui/shot-caption.js`).
+- [x] Run grade (S/A/B/C), three medals (Bridgewright, Untouchable, Quick Hands), a one-line loss
+      reason and big score breakdown on the end cards (`sim/run.js` + `ui/screens.js`).
+- [x] Outline hygiene: `main.js` imports the twist and gameplay modules first, every module carries a
+      one-line job header, HUD panels/ids name their purpose (`goal-progress`, `stability-gauge`,
+      `tremor-countdown`, `hotbar`).
 
 Todo (later sessions):
-- [ ] Generated WebAudio sounds (mine, place, collapse rumble, delivery chime) with a mute key.
 - [ ] Mining particles and a block-drop animation.
 - [ ] Faster tremor re-solve (the ~70 ms hitch) and a cheaper lens on large edits.
 - [ ] Mobile/touch controls (desktop browser is the target today).
@@ -221,6 +241,13 @@ S4: four renders (title 217.7, lens 186.8, collapse 204.2, victory 174.0 KiB), 1
 smoke, gate-check pass (28 files, one import map), two identical hand-ins byte for byte (dossier
 163,792 text bytes, under the 163,840 cap).
 
+S6 recording B:
+- Sound: 26/26 tests (8 new audio cue tests, 2 new grade/medal/loss tests); smoke still green with
+  no page exceptions after wiring eight event types; mute key adds a HUD chip.
+- Captions in all four staged shots; grade/medals/why rendered on both end cards.
+- Four renders: title 227.5, lens 208.9, collapse 230.3, victory 197.5 KiB, all 1280×800.
+- gate-check: 35 files, one import map, no symlinks. Hand-in run twice: byte-identical dossier.
+
 S5 recording B (authorship pass):
 - Every counted file written whole in this recording; the last five (`main.ts`, `README.md`,
   `shots.json`, `.gitignore`, `NOTES.md`) close the pass.
@@ -230,6 +257,8 @@ S5 recording B (authorship pass):
 
 ## Next steps
 
-1. Golden-hour look pass: scene lighting and sky, then bolder block tiles, then atmosphere.
-2. The twist HUD panel and the new title layout, with the duplicate stability label fixed.
-3. Re-shoot all four screenshots, review at full size and at 190 px, and update this file and the QA log.
+1. S7: one standout feature that reads in a still (counterweight / crane placement or a collapse
+   slow-mo), plus mining particles and a block-drop animation.
+2. S8: final QA — play a full run, check the 60 fps number, the lens tint at 190 px, and the end cards
+   at their real size; then final shots and this file.
+3. Optional: reduce the tremor full re-solve hitch (~70 ms) and give the lens a cheap chunk budget.

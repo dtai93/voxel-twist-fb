@@ -31,11 +31,11 @@ const FACES = [
 export function stabilityColor(value) {
   const t = Math.max(0, Math.min(1, value / 100));
   const stops = [
-    [0.0, [1.0, 0.06, 0.02]],
-    [0.2, [1.0, 0.3, 0.03]],
-    [0.45, [0.98, 0.6, 0.06]],
-    [0.68, [0.5, 0.7, 0.1]],
-    [1.0, [0.1, 0.72, 0.3]],
+    [0.0, [0.62, 0.02, 0.0]],
+    [0.2, [0.68, 0.14, 0.0]],
+    [0.45, [0.62, 0.4, 0.0]],
+    [0.68, [0.28, 0.55, 0.02]],
+    [1.0, [0.02, 0.46, 0.08]],
   ];
   for (let i = 1; i < stops.length; i += 1) {
     if (t <= stops[i][0]) {
@@ -51,7 +51,7 @@ export function stabilityColor(value) {
 /** A held block is a faint breath of green; a failing one is a red warning you cannot miss. */
 function stabilityAlpha(value) {
   const t = Math.max(0, Math.min(1, value / 100));
-  return 0.4 + 0.55 * Math.pow(1 - t, 2.4);
+  return 0.5 + 0.46 * Math.pow(1 - t, 2.4);
 }
 
 /**

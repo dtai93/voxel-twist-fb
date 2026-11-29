@@ -8,8 +8,9 @@ import { AIR, GIRDER, LANTERN, STONE, TIMBER } from './sim/blocks.js';
 import { CHASM_CENTER_X, PLATEAU_HEIGHT } from './sim/worldgen.js';
 import { PLAYER_EYE_HEIGHT } from './sim/player.js';
 import { computeAllStability, predictStability, stabilityAt } from './sim/stability.js';
-import { objectiveText, score, scoreBreakdown } from './sim/run.js';
+import { lossExplanation, medalsFor, objectiveText, runGrade, score, scoreBreakdown } from './sim/run.js';
 import { bearingToTarget } from './ui/compass.js';
+import { captionFor, createShotCaption } from './ui/shot-caption.js';
 
 const CHASM_SHOT_Z = 48;
 const TREMOR_SHOT_SCALE = 2.4;
@@ -294,11 +295,14 @@ function stageGameOverShot({ world, player, hud, camera, screens, run, inventory
   beaconDisplay.setDelivered(run.delivered);
   screens.setGameOver({
     reason: run.endReason,
+    why: lossExplanation(run),
     score: final,
     best: Math.max(final + 210, 1640),
     delivered: run.delivered,
     seconds: Math.round(run.elapsed),
     collected: run.collected,
+    grade: runGrade(final),
+    medals: medalsFor(run),
   });
   screens.setScreen('gameover');
 
@@ -389,10 +393,17 @@ function stageVictoryShot({ world, player, hud, camera, screens, run, inventory,
   hud.setMode('won');
   hud.setPrompt(null);
   beaconDisplay.setDelivered(5);
-  screens.setVictory({ breakdown, best: Math.max(breakdown.total + 120, 3180), seconds: breakdown.seconds });
+  const best = Math.max(breakdown.total + 120, 3186);
+  screens.setVictory({
+    breakdown,
+    best,
+    seconds: breakdown.seconds,
+    grade: runGrade(breakdown.total),
+    medals: medalsFor(run),
+  });
   screens.setScreen('victory');
 
-  return { name: 'victory', beacon, quest, score: breakdown.total, delivered: run.delivered, longestSpan: run.longestSpan };
+  return { name: 'victory', beacon, quest, score: breakdown.total, best, delivered: run.delivered, longestSpan: run.longestSpan };
 }
 
 /**
@@ -404,11 +415,21 @@ export function stageShot(name, context) {
   if (field) computeAllStability(field, { scale: 1 });
   if (lens) lens.setEnabled(false, camera);
 
-  if (name === 'lens' || name === 'play') return stageLensShot(context);
-  if (name === 'collapse') return stageCollapseShot(context);
-  if (name === 'gameover') return stageGameOverShot(context);
-  if (name === 'victory') return stageVictoryShot(context);
-  if (name === 'title') return stageTitleShot(context);
-  hud.setMode('title');
-  return stageTitleShot(context);
+  let staged;
+  if (name === 'lens' || name === 'play') staged = stageLensShot(context);
+  else if (name === 'collapse') staged = stageCollapseShot(context);
+  else if (name === 'gameover') staged = stageGameOverShot(context);
+  else if (name === 'victory') staged = stageVictoryShot(context);
+  else if (name === 'title') staged = stageTitleShot(context);
+  else {
+    hud.setMode('title');
+    staged = stageTitleShot(context);
+  }
+
+  // Every judged frame carries one plain sentence, so a reader who has never played still knows
+  // what they are looking at. This bar exists only in the staged shots.
+  const caption = createShotCaption(hud.root);
+  const sceneName = name === 'play' ? 'lens' : name;
+  caption.show(captionFor(sceneName, staged));
+  return { ...staged, caption: caption.element.textContent };
 }

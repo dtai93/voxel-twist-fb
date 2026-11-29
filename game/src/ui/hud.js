@@ -35,6 +35,7 @@ export function createHud(root) {
 
   // ---- Top-left goal panel ------------------------------------------------------------------
   const goalPanel = element('section', 'goal-panel');
+  goalPanel.id = 'goal-progress';
   goalPanel.setAttribute('aria-label', 'Expedition progress');
   goalPanel.append(element('div', 'goal-label', 'Heartstones'));
   const goalNumber = element('div', 'goal-number');
@@ -58,6 +59,7 @@ export function createHud(root) {
 
   // ---- Top-right twist panel ----------------------------------------------------------------
   const twistPanel = element('aside', 'twist-panel');
+  twistPanel.id = 'stability-gauge';
   twistPanel.setAttribute('aria-label', 'The load rule');
   twistPanel.append(element('div', 'panel-title', 'The Load Rule'));
   twistPanel.append(element('p', 'panel-rule', 'Nothing floats.'));
@@ -87,6 +89,7 @@ export function createHud(root) {
   twistPanel.appendChild(aim);
 
   const tremorBlock = element('div', 'tremor-block');
+  tremorBlock.id = 'tremor-countdown';
   const tremorTop = element('div', 'tremor-top');
   tremorTop.append(element('span', 'tremor-label', 'Tremor'), element('span', 'tremor-count', '—'));
   const tremorBanner = element('div', 'tremor-banner', 'Next tremor in —s');
@@ -142,6 +145,7 @@ export function createHud(root) {
   const vignette = element('div', 'vignette');
 
   const hotbar = element('div', 'hotbar');
+  hotbar.id = 'hotbar';
   hotbar.setAttribute('role', 'toolbar');
   hotbar.setAttribute('aria-label', 'Block palette');
   const slots = PLACEABLE_KINDS.map((id, index) => {

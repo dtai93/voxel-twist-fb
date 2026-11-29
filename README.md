@@ -14,7 +14,7 @@ node serve.ts
 
 Open http://localhost:8080 in a desktop browser. Add `?seed=7` for exactly the valley the screenshots show; without it every run gets a fresh seed.
 
-Controls: click to lock the pointer, WASD to walk, Space to jump, left click to mine, right click to place, `E` to take a heartstone, work the forge or deliver at the beacon, `1`–`5` to pick a block, `T` for the load lens, `R` to restart.
+Controls: click to lock the pointer, WASD to walk, Space to jump, left click to mine, right click to place, `E` to take a heartstone, work the forge or deliver at the beacon, `1`–`5` to pick a block, `T` for the load lens, `M` to mute the synthesised sound, `R` to restart.
 
 ## Hand in
 

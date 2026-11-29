@@ -32,10 +32,13 @@ import {
   collectHeartstone as creditHeartstone,
   createRunState,
   deliverHeartstone as creditDelivery,
+  lossExplanation,
   loseHeart,
+  medalsFor,
   noteBlockPlaced,
   noteSpan,
   objectiveText,
+  runGrade,
   score,
   scoreBreakdown,
   setCheckpoint,
@@ -283,4 +286,26 @@ test('a naive bot can mine, forge, bridge the chasm, take five finds and light t
   inventory.harvest(GIRDER, { natural: false });
   assert.equal(inventory.count(GIRDER), beforePick + 1);
   void atBeacon;
+});
+
+test('a finished run earns a letter grade from its score', () => {
+  assert.equal(runGrade(3400).grade, 'S');
+  assert.equal(runGrade(2500).grade, 'A');
+  assert.equal(runGrade(1600).grade, 'B');
+  assert.equal(runGrade(100).grade, 'C');
+});
+
+test('medals follow the span, the hearts and the clock, and a loss explains itself', () => {
+  const run = createRunState({ x: 0, y: 0, z: 0 });
+  run.longestSpan = 9;
+  run.lostHearts = 0;
+  run.elapsed = 210;
+  const earned = medalsFor(run);
+  assert.equal(earned.length, 3);
+  assert.ok(earned.every((medal) => medal.earned));
+
+  run.endReason = 'Crushed by your own bridge';
+  assert.match(lossExplanation(run), /9-block bridge/);
+  run.endReason = 'Fell into the chasm';
+  assert.match(lossExplanation(run), /chasm/);
 });

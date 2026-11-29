@@ -171,3 +171,55 @@ export function gameOverSummary(run) {
     seconds: Math.round(run.elapsed),
   };
 }
+
+/** Letter grades for a finished run, high to low; the first band a score reaches is the grade. */
+export const GRADE_BANDS = [
+  { grade: 'S', minimum: 3200, blurb: 'The valley tells stories about this one.' },
+  { grade: 'A', minimum: 2400, blurb: 'A clean expedition, well carried.' },
+  { grade: 'B', minimum: 1500, blurb: 'The beacon burned; the bridge held.' },
+  { grade: 'C', minimum: 0, blurb: 'Every rule was learned the hard way.' },
+];
+
+/** The letter grade for a score. */
+export function runGrade(points) {
+  return GRADE_BANDS.find((band) => points >= band.minimum) ?? GRADE_BANDS[GRADE_BANDS.length - 1];
+}
+
+/** Three medals a run can earn, each tied to one of the game's ideas. */
+export function medalsFor(run) {
+  return [
+    {
+      id: 'bridgewright',
+      label: 'Bridgewright',
+      earned: run.longestSpan >= 8,
+      note: `longest span ${run.longestSpan}`,
+    },
+    {
+      id: 'untouchable',
+      label: 'Untouchable',
+      earned: run.lostHearts === 0,
+      note: run.lostHearts === 0 ? 'no hearts lost' : `${run.lostHearts} heart${run.lostHearts === 1 ? '' : 's'} lost`,
+    },
+    {
+      id: 'quick-hands',
+      label: 'Quick Hands',
+      earned: run.elapsed <= 300,
+      note: `${Math.round(run.elapsed)}s`,
+    },
+  ];
+}
+
+/** One honest sentence on why the run ended, for the game-over card. */
+export function lossExplanation(run) {
+  const reason = (run.endReason || run.lastDeath || '').toLowerCase();
+  if (reason.includes('chasm') || reason.includes('fell')) {
+    return `You fell into the chasm after delivering ${run.delivered} of 5.`;
+  }
+  if (reason.includes('bridge') || reason.includes('crush')) {
+    return `Your ${run.longestSpan}-block bridge was too long for its material.`;
+  }
+  if (reason.includes('debris') || reason.includes('struck') || reason.includes('falling')) {
+    return `Falling blocks caught you under a span that could not hold.`;
+  }
+  return 'The valley keeps whatever loses its hold.';
+}
