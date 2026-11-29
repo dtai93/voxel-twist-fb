@@ -5,7 +5,7 @@
 const SCENE_CAPTIONS = {
   title: 'The stone mule carries a proof load across the gorge — nothing floats',
   lens: 'Bridge stability glows green to red: the red span will fall',
-  collapse: 'Tremor! The overloaded bridge breaks apart',
+  collapse: 'BRIDGE FAILED — the span lets go in slow motion',
 };
 
 /** The caption for a staged scene; the end scenes quote the staged numbers. */

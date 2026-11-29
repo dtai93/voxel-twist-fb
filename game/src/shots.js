@@ -161,7 +161,7 @@ function buildCoverBridge(world) {
 function stageTitleShot(context) {
   const {
     world, player, hud, camera, screens, field, run, inventory, beaconDisplay, info, quest,
-    lens, loadFlow, proof, mule, proofTag,
+    lens, loadFlow, proof, mule, proofTag, weakCallout,
   } = context;
   screens.setScreen(null);
   hud.setMode('playing');
@@ -200,6 +200,7 @@ function stageTitleShot(context) {
   loadFlow.setEnabled(true);
   loadFlow.rebuild(camera.position);
   loadFlow.update(0, camera, true);
+  weakCallout.show(camera, loadFlow.weakJoint, loadFlow.weakJoint?.value ?? 0);
   // The cover keeps the real block colours; the weight flow and the CERTIFIED plate carry the twist.
   lens.setEnabled(false, camera);
   hud.setLensActive(false);
@@ -252,7 +253,8 @@ function stageTitleShot(context) {
  */
 function stageLensShot(context) {
   const {
-    world, player, hud, camera, screens, info, lens, loadFlow, field, run, inventory, quest, beaconDisplay,
+    world, player, hud, camera, screens, info, lens, loadFlow, weakCallout, field, run, inventory, quest,
+    beaconDisplay,
   } = context;
   const bridge = buildBridgeStubs(world);
   const deck = bridge.startLipY;
@@ -325,6 +327,8 @@ function stageLensShot(context) {
   loadFlow.rebuild(camera.position);
   loadFlow.update(0, camera, true);
   hud.setLensActive(true);
+  weakCallout.show(camera, loadFlow.weakJoint, loadFlow.weakJoint?.value ?? 0);
+  if (lens.label) lens.label.hidden = true;
   screens.setScreen(null);
 
   return {
@@ -363,8 +367,10 @@ function stageCollapseShot({
   hud.setLensActive(false);
   collapse.reset();
   const queued = collapse.refreshAll({ scale: TREMOR_SHOT_SCALE });
-  for (let step = 0; step < 16; step += 1) collapse.update(1 / 60, player);
-  for (let step = 0; step < 8; step += 1) effects.update(1 / 60, collapse.debris);
+  for (let step = 0; step < 20; step += 1) collapse.update(1 / 60, player);
+  // Break the arm into visible dust and tumbling stone where the camera can see it.
+  for (let i = 2; i <= 8; i += 1) effects.burst(towerX + i, base + 7, CHASM_SHOT_Z, GIRDER, 5);
+  for (let step = 0; step < 14; step += 1) effects.update(1 / 60, collapse.debris);
 
   player.x = info.spawn.x;
   player.y = info.spawn.y;
@@ -525,6 +531,12 @@ function stageVictoryShot({
   run.elapsed = 402.6;
   run.blocksPlaced = 148;
   run.longestSpan = bridge.span;
+  run.proofLoads = 1;
+  run.certifiedSpan = bridge.span;
+  run.certifiedRating = 4;
+  run.contractsDone = 1;
+  run.contractPoints = 150;
+  run.keystonesSeated = 1;
   run.endReason = 'The beacon burns';
   const breakdown = scoreBreakdown(run);
 
@@ -564,8 +576,12 @@ function stageVictoryShot({
  * produces a valid screenshot instead of a blank page.
  */
 export function stageShot(name, context) {
-  const { world, hud, camera, field, lens, loadFlow } = context;
+  const { world, hud, camera, field, lens, loadFlow, weakCallout } = context;
   setCoverMark(false, hud);
+  document.body.dataset.scene = '';
+  weakCallout?.hide();
+  const contractCard = document.querySelector('.contract-card');
+  if (contractCard) contractCard.hidden = true;
   if (field) computeAllStability(field, { scale: 1 });
   if (lens) lens.setEnabled(false, camera);
   if (loadFlow) loadFlow.setEnabled(false);
@@ -583,6 +599,7 @@ export function stageShot(name, context) {
 
   // Every judged frame carries one plain sentence, so a reader who has never played still knows
   // what they are looking at. This bar exists only in the staged shots.
+  document.body.dataset.scene = name;
   const caption = createShotCaption(hud.root);
   const sceneName = name === 'play' ? 'lens' : name;
   caption.show(captionFor(sceneName, staged));

@@ -13,7 +13,7 @@ import { gatherLoadPaths, loadPathColor, weakestJoint } from '../sim/load-path.j
 const MAX_PARTICLES = 1400;
 const PATH_REFRESH_SECONDS = 0.35;
 const MAX_PATHS = 26;
-const PARTICLE_SIZE = 0.5;
+const PARTICLE_SIZE = 0.38;
 /** Particles ride a little above the block tops, or they would be hidden inside the structure. */
 const RIDE_HEIGHT = 1.14;
 
@@ -39,7 +39,7 @@ export function createLoadPathFlow({ scene, world, field }) {
       size: PARTICLE_SIZE,
       vertexColors: true,
       transparent: true,
-      opacity: 0.82,
+      opacity: 0.68,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       sizeAttenuation: true,
@@ -87,6 +87,74 @@ export function createLoadPathFlow({ scene, world, field }) {
   let lastVersion = -1;
   let particleCount = 0;
   let weak = null;
+
+  // Hairline cracks and a little dust on the joints that are about to give way: the warning that
+  // arrives before the drop. Both are rebuilt with the paths, not every frame.
+  const crackPositions = new Float32Array(MAX_PATHS * 6 * 3);
+  const crackGeometry = new THREE.BufferGeometry();
+  crackGeometry.setAttribute('position', new THREE.BufferAttribute(crackPositions, 3));
+  const cracks = new THREE.LineSegments(
+    crackGeometry,
+    new THREE.LineBasicMaterial({ color: 0x241108, transparent: true, opacity: 0.75, depthWrite: false }),
+  );
+  cracks.name = 'load-path-cracks';
+  cracks.frustumCulled = false;
+  group.add(cracks);
+
+  const dustPositions = new Float32Array(MAX_PATHS * 6 * 3);
+  dustPositions.fill(-9999);
+  const dustGeometry = new THREE.BufferGeometry();
+  dustGeometry.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+  const dust = new THREE.Points(
+    dustGeometry,
+    new THREE.PointsMaterial({
+      color: 0xffcf9a, size: 0.16, transparent: true, opacity: 0.6, depthWrite: false, sizeAttenuation: true,
+    }),
+  );
+  dust.name = 'load-path-dust';
+  dust.frustumCulled = false;
+  group.add(dust);
+
+  /** Draw two short cracks on the top face of every failing cell and a few dust motes above it. */
+  function rebuildWeakDetail() {
+    let segment = 0;
+    let mote = 0;
+    for (const path of paths) {
+      for (const cell of path.cells) {
+        if (cell.value >= 20) continue;
+        const jitter = (cell.x * 7 + cell.z * 13) % 3;
+        if (segment < MAX_PATHS * 6 - 2) {
+          const at = segment * 6;
+          crackPositions[at] = cell.x + 0.2;
+          crackPositions[at + 1] = cell.y + 1.005;
+          crackPositions[at + 2] = cell.z + 0.25 + jitter * 0.2;
+          crackPositions[at + 3] = cell.x + 0.72;
+          crackPositions[at + 4] = cell.y + 1.005;
+          crackPositions[at + 5] = cell.z + 0.55 + jitter * 0.16;
+          segment += 1;
+          const second = segment * 6;
+          crackPositions[second] = cell.x + 0.45;
+          crackPositions[second + 1] = cell.y + 1.005;
+          crackPositions[second + 2] = cell.z + 0.2;
+          crackPositions[second + 3] = cell.x + 0.62;
+          crackPositions[second + 4] = cell.y + 1.005;
+          crackPositions[second + 5] = cell.z + 0.8;
+          segment += 1;
+        }
+        for (let i = 0; i < 3 && mote < MAX_PATHS * 6; i += 1) {
+          const at = mote * 3;
+          dustPositions[at] = cell.x + 0.2 + ((cell.x + i * 5) % 7) * 0.1;
+          dustPositions[at + 1] = cell.y + 1.1 + i * 0.12;
+          dustPositions[at + 2] = cell.z + 0.2 + ((cell.z + i * 3) % 7) * 0.1;
+          mote += 1;
+        }
+      }
+    }
+    for (let i = segment; i < MAX_PATHS * 6; i += 1) crackPositions[i * 3] = -9999;
+    for (let i = mote; i < MAX_PATHS * 6; i += 1) dustPositions[i * 3] = -9999;
+    crackGeometry.attributes.position.needsUpdate = true;
+    dustGeometry.attributes.position.needsUpdate = true;
+  }
 
   /** Lay out one path's particles and segments into the shared arrays. */
   function emitPath(path, pathIndex) {
@@ -147,6 +215,7 @@ export function createLoadPathFlow({ scene, world, field }) {
     lastVersion = field.version;
     refreshTimer = PATH_REFRESH_SECONDS;
     weak = weakestJoint(paths);
+    rebuildWeakDetail();
     if (weak) {
       weakMarker.position.set(weak.x + 0.5, weak.y + 1.05, weak.z + 0.5);
       weakMarker.visible = true;
@@ -160,6 +229,8 @@ export function createLoadPathFlow({ scene, world, field }) {
     enabled = Boolean(next);
     group.visible = enabled;
     if (!enabled) weakMarker.visible = false;
+    cracks.visible = enabled;
+    dust.visible = enabled;
   }
 
   /** Advance the particles, refreshing paths when they are stale. */
@@ -182,6 +253,8 @@ export function createLoadPathFlow({ scene, world, field }) {
     lineGeometry.attributes.position.needsUpdate = true;
     lineGeometry.attributes.color.needsUpdate = true;
     particles.material.size = PARTICLE_SIZE;
+    // The dust breathes rather than drifting: positions stay stable for a clean still frame.
+    dust.material.opacity = 0.42 + Math.sin(clock * 2.4) * 0.2;
     if (weak) {
       const pulse = 0.85 + Math.sin(clock * 6) * 0.15;
       weakMarker.material.opacity = pulse;

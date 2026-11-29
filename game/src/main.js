@@ -15,6 +15,7 @@ import {
   predictStability,
   pruneUnsupported,
   stabilityAt,
+  keystoneSeated,
 } from './sim/stability.js';
 import { createCollapseSystem } from './sim/collapse.js';
 import { createTremorSchedule, tremorBanner } from './sim/tremors.js';
@@ -43,11 +44,12 @@ import {
   score,
   scoreBreakdown,
   certifyProofLoad,
+  creditContract,
   setCheckpoint,
   tickRun,
 } from './sim/run.js';
 import { longestSurvivingSpan, spanLabel } from './sim/span.js';
-import { AIR, FLAG, ORE, PLACEABLE_KINDS, SCAFFOLD, blockKind, isMineable } from './sim/blocks.js';
+import { AIR, FLAG, KEYSTONE, ORE, PLACEABLE_KINDS, SCAFFOLD, blockKind, isMineable } from './sim/blocks.js';
 import { createWorld } from './sim/world.js';
 import { CHASM_CENTER_X, generateWorld } from './sim/worldgen.js';
 import {
@@ -71,6 +73,10 @@ import { createProofLoad, findProofSpan, spanEndNearPlayer } from './sim/proof-l
 import { createProofTag } from './ui/proof-tag.js';
 import { createScaffoldLedger } from './sim/scaffold.js';
 import { dailySeed, expeditionName } from './sim/naming.js';
+import { contractRows, newlyCompleted } from './sim/contracts.js';
+import { zoneAt } from './sim/zones.js';
+import { createContractCard } from './ui/contract-card.js';
+import { createWeakCallout } from './ui/weak-callout.js';
 import { createBeaconDisplay } from './render/beacon.js';
 import { createAtmosphere } from './render/atmosphere.js';
 import { createHud } from './ui/hud.js';
@@ -125,8 +131,14 @@ const loadFlow = createLoadPathFlow({ scene: view.scene, world, field });
 const proof = createProofLoad();
 const mule = createProofMule({ scene: view.scene });
 const proofTag = createProofTag(hudRoot);
+const weakCallout = createWeakCallout(hudRoot);
 const saggedCells = new Map();
 const scaffolds = createScaffoldLedger();
+const contractCard = createContractCard(hudRoot);
+const paidContracts = new Set();
+let contractClock = 0;
+let cinematicSeconds = 0;
+const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 let lastProofState = 'idle';
 let proofTipClock = 0;
 let proofHinted = false;
@@ -290,7 +302,9 @@ function applyExpeditionName() {
   hud.setExpedition(name);
   screens.setExpedition(name);
   screens.setBest(bestScore);
+  lastZone = '';
 }
+let lastZone = '';
 
 hud.onSlotClick((index) => selectSlot(index));
 selectSlot(0);
@@ -419,6 +433,8 @@ function restartRun() {
   lastProofState = 'idle';
   proofHinted = false;
   scaffolds.clear();
+  paidContracts.clear();
+  contractClock = 0;
   lens.invalidateAll();
   lensPinned = false;
   hud.setLensActive(false);
@@ -438,6 +454,7 @@ function restartRun() {
   hud.setObjective(objectiveText(run));
   hud.setTremor(tremorBanner(tremors.state()));
   applyExpeditionName();
+  updateContracts();
   setPhase('playing');
   controls.requestLock();
   hud.showToast(`Expedition ${runCount + 1}: five heartstones, one beacon.`, 'info');
@@ -705,6 +722,9 @@ function updateInteraction(dt) {
       world.set(px, py, pz, block);
       noteBlockPlaced(run);
       hud.setInventory(inventory.rows());
+        if (block === KEYSTONE && keystoneSeated(world, px, py, pz)) {
+        run.keystonesSeated = Math.max(1, run.keystonesSeated);
+      }
       if (block === SCAFFOLD) {
         scaffolds.add({ x: px, y: py, z: pz }, run.elapsed);
         hud.showToast('Scaffold up — it holds for twenty seconds.', 'info');
@@ -727,6 +747,17 @@ function checkVoidFall() {
   const insideGorge = Math.abs(player.x - CHASM_CENTER_X) <= 16;
   if (player.y < VOID_Y && (insideGorge || player.y < 0.5)) {
     takeDamage(DEATH_REASONS.chasm);
+  }
+}
+
+/** Refresh the optional contract card, and pay the first time each one is sealed. */
+function updateContracts() {
+  contractCard.update(contractRows(run));
+  for (const row of newlyCompleted(run, paidContracts)) {
+    paidContracts.add(row.id);
+    creditContract(run, row.reward);
+    hud.showToast(`Contract sealed: ${row.label} (+${row.reward}).`, 'good');
+    sound.collect();
   }
 }
 
@@ -769,6 +800,16 @@ function stepSimulation(dt) {
   updatePrompt();
   updateCompass();
   updateScaffolds();
+  const zone = zoneAt(player.x);
+  if (zone.id !== lastZone) {
+    lastZone = zone.id;
+    hud.setZone(zone.name);
+  }
+  contractClock -= dt;
+  if (contractClock <= 0) {
+    contractClock = 0.5;
+    updateContracts();
+  }
 
   // Tremors: re-solve at the new decay scale when one starts or ends, then let the collapse system
   // work through whatever lost its hold, at a fixed budget per step.
@@ -776,6 +817,7 @@ function stepSimulation(dt) {
   hud.setTremor(tremorBanner(tremor));
   if (tremor.started || tremor.ended) {
     const unsupported = collapse.refreshAll({ scale: tremor.scale });
+    if (tremor.started && unsupported >= 6 && !reducedMotion) cinematicSeconds = 1.25;
     lens.invalidateAll();
     effects.addShake(tremor.started ? 0.9 : 0.25);
     effects.triggerRumble(tremor.started ? 1 : 0.35);
@@ -812,8 +854,11 @@ function updateTitleCamera(dt) {
 
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min((now - lastFrameTime) / 1000, MAX_FRAME_TIME);
+  const realDt = Math.min((now - lastFrameTime) / 1000, MAX_FRAME_TIME);
   lastFrameTime = now;
+  // A big bridge failure gets about a second of slow motion, unless the player asked for less.
+  const dt = cinematicSeconds > 0 ? realDt * 0.45 : realDt;
+  if (cinematicSeconds > 0) cinematicSeconds = Math.max(0, cinematicSeconds - realDt);
 
   if (controls.takeRestart()) restartRun();
 
@@ -843,6 +888,12 @@ function frame(now) {
   effects.update(phase === 'playing' ? dt : 0, collapse.debris);
   lens.update(phase === 'playing' ? dt : 0, view.camera);
   loadFlow.update(dt, view.camera, lens.isEnabled());
+  if (lens.isEnabled() && loadFlow.weakJoint) {
+    weakCallout.show(view.camera, loadFlow.weakJoint, loadFlow.weakJoint.value);
+    if (lens.label) lens.label.hidden = true;
+  } else {
+    weakCallout.hide();
+  }
   beaconDisplay.update(dt);
   atmosphere.update(dt);
   sound.update(dt);
@@ -872,6 +923,7 @@ window.__loadstone = {
   proof,
   mule,
   proofTag,
+  weakCallout,
   sendProofLoad: () => sendProofLoad(),
   effects,
   beaconDisplay,
@@ -900,6 +952,7 @@ if (shotName) {
     proof,
     mule,
     proofTag,
+    weakCallout,
     runProof: (dt) => updateProof(dt),
     collapse,
     effects,
@@ -914,6 +967,7 @@ if (shotName) {
   const paintShot = () => {
     effects.update(0, collapse.debris);
     lens.update(0, view.camera);
+    if (shotName === 'lens' && lens.label) lens.label.hidden = true;
     beaconDisplay.update(0.016);
     atmosphere.update(0.5);
     view.render();

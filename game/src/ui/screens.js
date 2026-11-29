@@ -258,6 +258,8 @@ export function createScreens(root) {
       statLine('Heartstones delivered', `${breakdown.heartstones} × 250 = ${breakdown.heartstonePoints}`),
       statLine('Blocks placed', `${breakdown.blocksPlaced} × 2 = ${breakdown.placedPoints}`),
       statLine('Longest bridge span', `${breakdown.longestSpan} blocks = ${breakdown.spanPoints}`),
+      statLine('Proof loads certified', `${breakdown.proofLoads} × 150 = ${breakdown.proofPoints}`),
+      statLine('Contracts sealed', `${breakdown.contractsDone} contract${breakdown.contractsDone === 1 ? '' : 's'} = ${breakdown.contractPoints}`),
       statLine('Run time', `${seconds}s = ${breakdown.timePoints}`),
       statLine('Hearts lost', `${breakdown.heartsLost} × 120 = -${breakdown.heartPenalty}`),
       statLine('Score', String(breakdown.total)),

@@ -24,6 +24,7 @@ export const SCORE_WEIGHTS = Object.freeze({
   second: 3,
   spanBlock: 15,
   proofLoad: 150,
+  contract: 100,
   heartLost: 120,
 });
 
@@ -44,6 +45,9 @@ export function createRunState(spawn) {
     proofLoads: 0,
     certifiedSpan: 0,
     certifiedRating: 0,
+    contractsDone: 0,
+    contractPoints: 0,
+    keystonesSeated: 0,
     checkpoint: { x: spawn.x, y: spawn.y, z: spawn.z },
     lastDeath: '',
     endReason: '',
@@ -130,7 +134,8 @@ function rawScore(run) {
     run.blocksPlaced * SCORE_WEIGHTS.blockPlaced +
     run.elapsed * SCORE_WEIGHTS.second +
     run.longestSpan * SCORE_WEIGHTS.spanBlock +
-    run.proofLoads * SCORE_WEIGHTS.proofLoad -
+    run.proofLoads * SCORE_WEIGHTS.proofLoad +
+    run.contractPoints -
     run.lostHearts * SCORE_WEIGHTS.heartLost
   );
 }
@@ -149,11 +154,20 @@ export function scoreBreakdown(run) {
     spanPoints: run.longestSpan * SCORE_WEIGHTS.spanBlock,
     proofLoads: run.proofLoads,
     proofPoints: run.proofLoads * SCORE_WEIGHTS.proofLoad,
+    contractsDone: run.contractsDone,
+    contractPoints: run.contractPoints,
     certifiedSpan: run.certifiedSpan,
     heartsLost: run.lostHearts,
     heartPenalty: run.lostHearts * SCORE_WEIGHTS.heartLost,
     total: score(run),
   };
+}
+
+/** A mule reached the far pier: bank the stamp, keeping the best span for the end card. */
+export function creditContract(run, reward) {
+  run.contractsDone += 1;
+  run.contractPoints += reward;
+  return reward;
 }
 
 /** A mule reached the far pier: bank the stamp, keeping the best span for the end card. */

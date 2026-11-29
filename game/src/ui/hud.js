@@ -169,6 +169,7 @@ export function createHud(root) {
   });
 
   const expeditionTag = element('div', 'expedition-tag', '');
+  const zoneTag = element('div', 'zone-tag', '');
   const soundChip = element('div', 'sound-chip', 'SOUND ON (M)');
   const hint = element(
     'div',
@@ -186,6 +187,7 @@ export function createHud(root) {
     mining,
     statRow,
     expeditionTag,
+    zoneTag,
     prompt,
     toast,
     tips,
@@ -302,6 +304,12 @@ export function createHud(root) {
     expeditionTag.hidden = !text;
   }
 
+  /** The named zone under the player's feet, beside the valley's name. */
+  function setZone(text) {
+    zoneTag.textContent = text;
+    zoneTag.hidden = !text;
+  }
+
   /** A short line under the crosshair: material, span budget and the target's current stress. */
   function setAimTooltip(text) {
     if (!text) {
@@ -400,6 +408,7 @@ export function createHud(root) {
     setMiningProgress,
     setStability,
     setExpedition,
+    setZone,
     setAimTooltip,
     setTremor,
     flashDamage,

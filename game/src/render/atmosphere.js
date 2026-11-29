@@ -137,25 +137,35 @@ export function createAtmosphere({ scene, world, sunDirection }) {
   shaftGradient.addColorStop(1, 'rgba(255,180,100,0)');
   shaftCtx.fillStyle = shaftGradient;
   shaftCtx.fillRect(0, 0, 64, 256);
+  // Fade the shaft's left and right edges too, so it reads as a beam rather than a bright rectangle.
+  const edgeGradient = shaftCtx.createLinearGradient(0, 0, 64, 0);
+  edgeGradient.addColorStop(0, 'rgba(0,0,0,0)');
+  edgeGradient.addColorStop(0.35, 'rgba(255,255,255,0.85)');
+  edgeGradient.addColorStop(0.65, 'rgba(255,255,255,0.85)');
+  edgeGradient.addColorStop(1, 'rgba(0,0,0,0)');
+  shaftCtx.globalCompositeOperation = 'destination-in';
+  shaftCtx.fillStyle = edgeGradient;
+  shaftCtx.fillRect(0, 0, 64, 256);
+  shaftCtx.globalCompositeOperation = 'source-over';
   const shaftTexture = new THREE.CanvasTexture(shaftCanvas);
   shaftTexture.colorSpace = THREE.SRGBColorSpace;
   const shaftGroup = new THREE.Group();
   shaftGroup.name = 'sun-shafts';
   const sun = new THREE.Vector3(sunDirection?.x ?? 0.6, sunDirection?.y ?? 0.35, sunDirection?.z ?? -0.4).normalize();
   const shaftOrigin = new THREE.Vector3(centerX, 0, centerZ).addScaledVector(sun, 175);
-  for (let i = 0; i < 7; i += 1) {
+  for (let i = 0; i < 5; i += 1) {
     const material = new THREE.SpriteMaterial({
       map: shaftTexture,
       color: i % 2 === 0 ? 0xffe2a8 : 0xffc98c,
       transparent: true,
-      opacity: 0.07 + hash(i, 31) * 0.05,
+      opacity: 0.06 + hash(i, 31) * 0.04,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       fog: false,
     });
     const shaft = new THREE.Sprite(material);
     shaft.position.set(
-      shaftOrigin.x + (i - 3) * 17 + (hash(i, 3) - 0.5) * 10,
+      shaftOrigin.x + (i - 2) * 20 + (hash(i, 3) - 0.5) * 10,
       shaftOrigin.y - 30 + (hash(i, 7) - 0.5) * 26,
       shaftOrigin.z + (hash(i, 11) - 0.5) * 18,
     );

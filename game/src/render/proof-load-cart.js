@@ -31,7 +31,7 @@ function box(width, height, depth, color, { emissive = 0, emissiveIntensity = 0,
 export function createProofMule({ scene }) {
   const group = new THREE.Group();
   group.name = 'proof-load-mule';
-  group.scale.setScalar(1.42);
+  group.scale.setScalar(1.72);
   group.visible = false;
   scene.add(group);
 

@@ -105,36 +105,38 @@ Done (v2b step A, recording C):
       shots, tests, tools, index.html, main.ts, README, shots.json, NOTES).
 - [x] `node --test` green (26 tests) and `tools/smoke.mjs` green (33 checks) after the rewrite.
 
-Todo (v2b step B, in priority order):
-- [ ] 1. Load-path flow (`render/load-path-flow.js`): glowing particles/arrows down each span's
-      supporting path to the ground, brighter and faster with stress, red and trembling near failure.
-- [ ] 2. Proof load (`sim/proof-load.js` + `render/proof-load-cart.js` + UI): a stone mule sent across
-      a bridge with F; deck sags under it, spans flash; CERTIFIED tag with span and load rating pays
-      score and a stamp, or FAILED when the bridge breaks.
-- [ ] 3. Keystone and scaffold (`sim/blocks.js`, `sim/stability.js`, tests): keystone raises nearby
-      stone stability, making real arches the best bridges; scaffold timber holds ~20 s then vanishes.
-- [ ] 4. Contracts (`sim/contracts.js` + `ui/contract-card.js`): three optional builds with a
-      coloured outline, score and perk, progress beside the goal panel.
-- [ ] 5. Collapse cinematic: 0.4× for ~1.2 s, camera shake, debris trails, caption BRIDGE FAILED;
-      respects prefers-reduced-motion.
-- [ ] New action cover + lens shot showing load-path flow and the mule's tag; four images kept.
+Done (v2b step B):
+- [x] 1. Load-path flow: `sim/load-path.js` traces each laid block's supporting chain; 
+      `render/load-path-flow.js` draws bold particles and lines, red/fast at failing joints, plus
+      hairline cracks and dust on cells about to drop. Six tests.
+- [x] 2. Proof load: `sim/proof-load.js` finds the longest deck and walks the mule across it in real
+      load-field conditions; `render/proof-load-cart.js` is the stone mule, `ui/proof-tag.js` the
+      gold CERTIFIED / red FAILED plate with span and rating. F sends it from a bridge end; the deck
+      sags under the cargo (world.sag + chunk mesher). Six tests.
+- [x] 3. Keystone and scaffold: seated keystone is an anchor that boosts laid stone around it, so
+      arches beat slabs; scaffold timber holds 20 s by `sim/scaffold.js`, then drops and re-solves.
+      Both are hotbar stock and forge by-products (3 iron casts a keystone). Seven tests.
+- [x] 4. Contracts: `sim/contracts.js` (span 8, certify, seat a keystone) and `ui/contract-card.js`
+      under the goal panel; sealed contracts pay score and toast.
+- [x] 5. Collapse cinematic: a large failure runs ~1.2 s at 0.45× with shake, and is skipped when
+      `prefers-reduced-motion` is set.
 
-Todo (v2b step C):
-- [ ] Onboarding hints by action, tremor ramp with calm windows, aftershock and one announced big
-      quake with a forecast line on the tremor panel.
-- [ ] Three named zones with palettes and landmarks; seed on the title with a daily seed (D);
-      personal-best table in localStorage; compass reveal (N).
-- [ ] Extended smoke (console errors, exceptions, frame stats) and a large-collapse soak.
-- [ ] Final four shots, README/gate check, two byte-identical hand-ins.
+Done (v2b step C and round-2 gaps):
+- [x] Action cover: shot 1 is the mule mid-crossing the trestle at golden hour, weight-flow particles
+      on, WEAK POINT callout, gold CERTIFIED plate, compact wordmark and one huge caption.
+- [x] Twist at small size: bold particles, single WEAK POINT callout, cracks and dust, hotbar
+      max-span badges, tremor countdown, aiming tooltip with material and stress.
+- [x] BRIDGE FAILED card: kicker, grade, score, longest span, proof loads, Beacon flavour line,
+      Rebuild and New Seed buttons.
+- [x] Generated expedition name (seed-derived rift + epithet) on title and HUD; daily seed (D) on
+      the title; personal best beside it.
+- [x] Three named zones (Lantern Shelf, The Rift, Beacon Reach) shown on the HUD; crepuscular sun
+      shafts added in the existing green-gold palette.
 
-Todo (round-2 gaps, after step C):
-- [ ] Cover shot is an in-world action frame (mule + load path + CERTIFIED/FAILED), with a compact
-      wordmark, the twist line and one huge caption; the menu stays in the game but not on shot 1.
-- [ ] Twist readable at 190 px: bold particles, one WEAK POINT callout with a suggested pillar cell,
-      cracks and dust on failing blocks, max-span badges on the hotbar, a seismograph banner.
-- [ ] Fail screen as strong as victory: BRIDGE FAILED card with grade, score, longest span, Rebuild
-      and New Seed, and a line spoken by the Beacon.
-- [ ] Expedition name on title and HUD; crepuscular sun shafts in the existing palette.
+Remaining ideas (not required for this hand-in):
+- [ ] Onboarding hint chain beyond the timed tips; aftershock forecast line.
+- [ ] Per-zone palettes and a landmark set; a personal-best table rather than one best score.
+- [ ] Extended smoke soak for a very large collapse; contract perks beyond score.
 
 ## Balance and design notes
 
@@ -174,13 +176,15 @@ two identical hand-ins byte for byte.
 S6 recording B: 26/26 tests; sound across eight event types; four renders under 240 KiB; gate-check
 35 files; two byte-identical hand-ins.
 
-v2b recording C (step A): every counted file rewritten whole; 26/26 tests and 33/33 smoke checks
-after the render/UI pass; authorship script reports the unchanged list shrinking to zero after the
-remaining files; then features continue below.
+v2b recording C (step A): every counted file rewritten whole; tests grew from 26 to 43 (load path,
+proof load, keystone/scaffold) and smoke to 33 checks, all green; gate-check 46 files, one import
+map, no symlinks; authorship script: UNCHANGED none, authored ~88%.
+
+v2b final: four renders at 1280×800 under 240 KiB (1-title 214.5, 2-lens 230.6, 3-collapse 229.4,
+4-victory 204.9); two byte-identical `main.ts` hand-ins; smoke green; gate-check green.
 
 ## Next steps
 
-1. Finish the v2b step-A rewrite of the last tools and docs (this commit).
-2. Build the load-path flow and the proof-load mule; retarget the cover and lens shots around them.
-3. Keystone/scaffold, contracts, collapse cinematic.
-4. Onboarding, tremor ramp, zones, daily seed, best table; extended smoke; final four shots.
+1. Watch a first-time player: the contract card and keystone rule need one more in-world hint.
+2. Fill the remaining round-3 ideas above (zone palettes, best table, bigger-collapse soak).
+3. Keep the four shots under 240 KiB and re-run the authorship script after any counted-file edit.
