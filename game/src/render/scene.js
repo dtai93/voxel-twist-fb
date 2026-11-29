@@ -1,6 +1,6 @@
 // Everything around the blocks: a WebGL renderer, one perspective camera, a golden-hour sky dome
 // that follows the camera, warm distance fog, and the lights that give the valley its contrast. The
-// sun is low in the west so every rim casts a warm face against cool shadow, and the chasm reads.
+// sun is low in the west, so every rim casts a warm face against cool shadow and the chasm reads.
 // Own shaders, no textures, no network.
 
 import * as THREE from 'three';
@@ -10,7 +10,7 @@ const HORIZON_COLOR = 0xffc46b;
 const MID_COLOR = 0xff8f6e;
 const ZENITH_COLOR = 0x2b6fb5;
 const SUN_COLOR = 0xfff4c9;
-/** Fog matches the horizon band so distant ridges dissolve into the light instead of grey air. */
+/** Fog matches the horizon band, so distant ridges dissolve into light instead of grey air. */
 const FOG_COLOR = 0xf5b183;
 
 /** Unit vector toward the sun: low, west of the beacon, so the far rim glows and near faces shade. */
@@ -18,7 +18,7 @@ export const SUN_DIRECTION = new THREE.Vector3(0.62, 0.14, -0.45).normalize();
 
 /**
  * A huge inverted sphere with a horizon-to-zenith gradient, a broad warm glow and a hard sun disc.
- * No depth write and no fog, so it always sits behind the world; the game keeps it on the camera.
+ * No depth write and no fog, so it always sits behind the world; the loop keeps it on the camera.
  */
 function createSkyDome() {
   const geometry = new THREE.SphereGeometry(300, 32, 20);
@@ -54,10 +54,10 @@ function createSkyDome() {
         float height = clamp(direction.y, 0.0, 1.0);
         vec3 color = mix(horizonColor, midColor, smoothstep(0.0, 0.16, height));
         color = mix(color, zenithColor, smoothstep(0.1, 0.62, height));
-        // A hot band right at the sun's azimuth even at eye level, so the horizon washes gold.
+        // A hot band at the sun's azimuth even at eye level, so the horizon washes gold.
         float towardSun = max(dot(normalize(vec3(direction.x, 0.0, direction.z)), normalize(vec3(sunDirection.x, 0.0, sunDirection.z))), 0.0);
         color += vec3(0.22, 0.1, 0.02) * pow(towardSun, 4.0) * (1.0 - smoothstep(0.0, 0.45, height));
-        // Sun: a tight disc, a quick rim, and a long bloom that survives the brightest terrain.
+        // Sun: a tight disc, a quick rim and a long bloom that survives the brightest terrain.
         float align = max(dot(direction, sunDirection), 0.0);
         float halo = pow(align, 40.0);
         float bloom = pow(align, 6.0);

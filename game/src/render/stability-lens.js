@@ -295,7 +295,10 @@ export function createStabilityLens({ scene, world, field, labelRoot }) {
     if (!enabled) return;
     const center = camera.position;
     visibleTimer -= dt;
-    if (visibleTimer <= 0 || Math.hypot(center.x - lastCenter.x, center.y - lastCenter.y, center.z - lastCenter.z) > 6) {
+    if (
+      visibleTimer <= 0 ||
+      Math.hypot(center.x - lastCenter.x, center.y - lastCenter.y, center.z - lastCenter.z) > 6
+    ) {
       for (const chunk of visibleChunks(center)) {
         const key = keyOf(chunk.cx, chunk.cy, chunk.cz);
         if (!chunkMeshes.has(key)) dirty.set(key, chunk);
@@ -306,7 +309,8 @@ export function createStabilityLens({ scene, world, field, labelRoot }) {
 
     if (dirty.size > 0) {
       const queue = [...dirty.values()].sort(
-        (a, b) => Math.hypot(a.cx - center.x / CHUNK, a.cy - center.y / CHUNK, a.cz - center.z / CHUNK) -
+        (a, b) =>
+          Math.hypot(a.cx - center.x / CHUNK, a.cy - center.y / CHUNK, a.cz - center.z / CHUNK) -
           Math.hypot(b.cx - center.x / CHUNK, b.cy - center.y / CHUNK, b.cz - center.z / CHUNK),
       );
       const started = performance.now();

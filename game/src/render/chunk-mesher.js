@@ -1,8 +1,8 @@
 // Turns the voxel grid into three.js geometry, one 16-cube chunk at a time. A face is emitted only
-// when its neighbour does not hide it, and is painted from the atlas in render/texture-atlas.js.
-// Every vertex carries a face-direction shade and a three-sample ambient occlusion term, so sunlit
-// tops glow, shaded flanks fall to cool blue and corners read. Glass goes to a translucent group,
-// glow blocks to an unlit group, everything else to one opaque mesh. Rebuilds are incremental: the
+// when its neighbour does not hide it, and is painted from the atlas in texture-atlas.js. Every
+// vertex carries a face-direction shade and a three-sample ambient occlusion term, so sunlit tops
+// glow, shaded flanks fall to cool blue and corners read. Glass goes to a translucent group, glow
+// blocks to an unlit group, everything else to one opaque mesh. Rebuilds are incremental: the
 // world's dirty list is all it takes.
 
 import * as THREE from 'three';
@@ -91,6 +91,18 @@ function tileFor(id, slot) {
   return tiles[slot] ?? tiles.side ?? 'stone';
 }
 
+function toGeometry(buffers) {
+  if (buffers.indices.length === 0) return null;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buffers.positions), 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(buffers.normals), 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(buffers.uvs), 2));
+  geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(buffers.colors), 3));
+  geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(buffers.indices), 1));
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
 /** Build the three draw groups (opaque, glass, glow) for one chunk, in world coordinates. */
 export function buildChunkGeometry(world, cx, cy, cz) {
   const opaque = newBuffers();
@@ -128,22 +140,10 @@ export function buildChunkGeometry(world, cx, cy, cz) {
   };
 }
 
-function toGeometry(buffers) {
-  if (buffers.indices.length === 0) return null;
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buffers.positions), 3));
-  geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(buffers.normals), 3));
-  geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(buffers.uvs), 2));
-  geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(buffers.colors), 3));
-  geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(buffers.indices), 1));
-  geometry.computeBoundingSphere();
-  return geometry;
-}
-
 /**
  * Owns the meshes for the world: builds at boot, rebuilds only the chunks the world reports dirty,
  * and disposes replaced geometry. Each chunk becomes up to three meshes sharing one material per
- * group. Vertex colours are multiplied into the atlas, which is what gives the golden-hour contrast.
+ * group. Vertex colours multiply into the atlas, which is what gives the golden-hour contrast.
  */
 export function createChunkMeshManager(scene, world) {
   const atlas = createTextureAtlas();

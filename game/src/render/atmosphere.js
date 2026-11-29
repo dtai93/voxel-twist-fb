@@ -1,5 +1,5 @@
 // Golden-hour atmosphere around the valley: slow drifting cloud banks high over the gorge, floating
-// dust motes catching the sun, and a scatter of fireflies that hangs in the warm air above the far
+// dust motes catching the sun, and a scatter of fireflies hanging in the warm air above the far
 // plateau. Everything is typed arrays and instanced/point geometry updated in place: no per-frame
 // allocation, no textures, no network.
 
@@ -9,7 +9,7 @@ const CLOUD_COUNT = 18;
 const DUST_COUNT = 240;
 const FIREFLY_COUNT = 90;
 
-/** A deterministic 0..1 hash, so the air is laid out identically every boot. */
+/** A deterministic 0..1 hash, so the air is laid out identically on every boot. */
 function hash(index, salt) {
   let h = Math.imul(index + 1, 374761393) ^ Math.imul(salt + 7, 668265263);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -17,8 +17,8 @@ function hash(index, salt) {
 }
 
 /**
- * Build the cloud layer, dust and fireflies around a world of `size` (the 96-cube valley). Returns
- * `update(dt, camera)`; the caller runs it every frame with the real delta and the active camera.
+ * Build clouds, dust and fireflies around a world of `size` (the 96-cube valley). Returns
+ * `update(dt)`; the caller runs it every frame with the real delta.
  */
 export function createAtmosphere({ scene, world, sunDirection }) {
   const width = world?.width ?? 96;
@@ -37,7 +37,7 @@ export function createAtmosphere({ scene, world, sunDirection }) {
   });
   const clouds = new THREE.InstancedMesh(cloudGeometry, cloudMaterial, CLOUD_COUNT * 3);
   clouds.name = 'cloud-banks';
-    clouds.frustumCulled = false;
+  clouds.frustumCulled = false;
   clouds.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   scene.add(clouds);
 
@@ -168,7 +168,7 @@ export function createAtmosphere({ scene, world, sunDirection }) {
       fireflyPositions[i * 3 + 2] = seed.z + Math.sin(angle) * seed.radius;
     }
     fireflyGeometry.attributes.position.needsUpdate = true;
-    // Slow breathing so the swarm twinkles rather than glows flat.
+    // Slow breathing, so the swarm twinkles rather than glowing flat.
     fireflies.material.opacity = 0.62 + Math.sin(clock * 0.9) * 0.22;
   }
 

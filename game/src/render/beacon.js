@@ -1,13 +1,13 @@
-// The beacon's answer to progress: five rings around the far tower, dark until a heartstone is handed
-// over and then lit one by one, plus a soft column of light that grows with the count. At full height
-// it throws a broad additive glow into the sky, the brightest thing in the valley after the sun. Pure
-// decoration on top of the real beacon blocks; delivery logic never reads it.
+// The beacon's answer to progress: five rings around the far tower, dark until a heartstone is
+// handed over and then lit one by one, plus a soft column of light that grows with the count. At
+// full height it throws a broad additive glow into the sky, the brightest thing in the valley after
+// the sun. Pure decoration on top of the real beacon blocks; delivery logic never reads it.
 
 import * as THREE from 'three';
 
 const RING_COUNT = 5;
 
-/** A vertical gradient texture for the light column: solid at the base, gone at the top. */
+/** A vertical gradient for the light column: solid at the base, gone at the top. */
 function createColumnGradient() {
   const canvas = document.createElement('canvas');
   canvas.width = 4;
@@ -33,8 +33,7 @@ export function createBeaconDisplay({ scene, beacon }) {
 
   const rings = [];
   for (let index = 0; index < RING_COUNT; index += 1) {
-    const radius = 3.0 - index * 0.22;
-    const geometry = new THREE.TorusGeometry(radius, 0.075, 6, 48);
+    const geometry = new THREE.TorusGeometry(3.0 - index * 0.22, 0.075, 6, 48);
     const material = new THREE.MeshBasicMaterial({
       color: 0x6b4a2a,
       transparent: true,
@@ -49,7 +48,7 @@ export function createBeaconDisplay({ scene, beacon }) {
     rings.push(ring);
   }
 
-  // The column: an inner hot core and a wider soft sheath, both additive, both unlit.
+  // The column: an inner hot core and a wider soft sheath, both additive and unlit.
   const gradient = createColumnGradient();
   const core = new THREE.Mesh(
     new THREE.CylinderGeometry(0.4, 0.56, 16, 14, 1, true),
@@ -86,7 +85,7 @@ export function createBeaconDisplay({ scene, beacon }) {
   let delivered = 0;
   let clock = 0;
 
-  /** Light `count` rings: every delivery, and whenever a shot stages a run. */
+  /** Light `count` rings: one per delivery, and whenever a shot stages a run. */
   function setDelivered(count) {
     delivered = Math.max(0, Math.min(RING_COUNT, count));
     rings.forEach((ring, index) => {
@@ -95,7 +94,7 @@ export function createBeaconDisplay({ scene, beacon }) {
       ring.material.opacity = lit ? 1 : 0.42;
       ring.scale.setScalar(lit ? 1.04 : 1);
     });
-    // A single delivery already glows; five make the tower a lighthouse.
+    // One delivery already glows; five make the tower a lighthouse.
     core.material.opacity = delivered === 0 ? 0 : 0.18 + delivered * 0.1;
     sheath.material.opacity = delivered === 0 ? 0 : 0.05 + delivered * 0.055;
   }

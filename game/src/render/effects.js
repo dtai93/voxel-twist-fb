@@ -1,7 +1,7 @@
 // What a structural failure looks like and feels like: dust puffs where a block breaks, tumbling
 // debris cubes for everything the collapse system has in the air, screen shake that builds during a
-// tremor, and a hook for the rumble sound of a later session. Visual only: nothing here feeds back
-// into the simulation. All randomness is a counter hash, so the same collapse puffs the same dust.
+// tremor, and a hook for the rumble sound. Visual only: nothing here feeds back into the simulation.
+// All randomness is a counter hash, so the same collapse throws the same dust.
 
 import * as THREE from 'three';
 import { AIR, blockKind, colorToRgb } from '../sim/blocks.js';
@@ -18,7 +18,7 @@ function puffNoise(index, salt) {
 }
 
 /**
- * Create the effects rig around `scene`: bursts, per-frame update, the camera shake offset and the
+ * Create the effects rig around a scene: bursts, per-frame update, the camera shake offset and the
  * rumble listener list.
  */
 export function createEffects({ scene }) {
@@ -87,8 +87,8 @@ export function createEffects({ scene }) {
       mote.vz = Math.sin(angle) * speed;
       mote.vy = 0.9 + puffNoise(puffCounter, 6) * 2.2;
       mote.life = DUST_LIFE * (0.7 + puffNoise(puffCounter, 7) * 0.6);
-      const shade = 0.75 + puffNoise(puffCounter, 8) * 0.4;
-      mote.color = [Math.min(1, r * shade), Math.min(1, g * shade), Math.min(1, b * shade)];
+      const tone = 0.75 + puffNoise(puffCounter, 8) * 0.4;
+      mote.color = [Math.min(1, r * tone), Math.min(1, g * tone), Math.min(1, b * tone)];
     }
   }
 
@@ -102,7 +102,7 @@ export function createEffects({ scene }) {
     trauma = Math.min(1.4, trauma + amount);
   }
 
-  /** Rumble hook for the future WebAudio layer. */
+  /** Rumble hook for the sound layer. */
   function triggerRumble(strength = 1) {
     for (const listener of rumbleListeners) listener(strength);
   }
