@@ -64,12 +64,13 @@ function buildBridgeStubs(world) {
  * shot calls it with time 0; the live menu calls it with a growing clock.
  */
 export function frameTitleView(camera, world, time = 0) {
-  const lip = findLip(world, CHASM_SHOT_Z, CHASM_CENTER_X, -1);
-  const sway = Math.sin(time * 0.22) * 1.2;
-  // Above the gorge looking down its length: the canyon cuts the frame, the far beacon sits beyond,
-  // and the fly-over drifts just enough to feel alive behind the menu.
-  const from = { x: CHASM_CENTER_X - 3 + sway, y: lip.top + 14 + Math.sin(time * 0.3) * 1.1, z: CHASM_SHOT_Z - 17 };
-  const to = { x: CHASM_CENTER_X + 3, y: lip.top - 11, z: CHASM_SHOT_Z + 34 };
+  // The hero shot: high over the south-west lip, both plateaus and the chasm in one frame, the
+  // beacon tower on the right and the low sun in the sky above the valley. Slight drift keeps it
+  // alive behind the menu without moving the composition.
+  const sway = Math.sin(time * 0.16) * 1.6;
+  const lift = Math.sin(time * 0.23) * 0.9;
+  const from = { x: 24 + sway, y: 47 + lift, z: 78 - sway * 0.4 };
+  const to = { x: 64, y: 32, z: 46 };
   aimCamera(camera, from, to);
 }
 
@@ -148,9 +149,10 @@ function stageLensShot(context) {
   const ghostCell = { x: bridge.startLipX + 11, y: deck, z };
   const ghostValue = predictStability(field, ghostCell.x, ghostCell.y, ghostCell.z, TIMBER);
 
-  // Stand on the second girder looking over the right edge, so the chasm's depth fills the frame and
-  // the failing tip and its red ghost sit clear ahead.
-  placePlayer(player, camera, bridge.startLipX + 3.5, deck + 1, z + 0.5, -1.3, -0.28, 1);
+  // Stand at the near lip, just off the deck's south edge, looking along the span: the drop opens
+  // on the left, the tinted span recedes to the right, and the failing timber tip with its red ghost
+  // hangs against the far wall.
+  placePlayer(player, camera, bridge.startLipX - 1.5, deck + 1, z + 3.2, -1.16, -0.2, 1);
   hud.setSlot(1);
 
   run.hearts = 2;
@@ -168,7 +170,7 @@ function stageLensShot(context) {
   inventory.add('iron', 2);
 
   dressHud(hud, run, inventory);
-  hud.setTremor({ text: 'Next tremor in 26s', tone: 'calm' });
+  hud.setTremor({ text: 'Next tremor in 26s', tone: 'calm', seconds: 26, progress: 0.57 });
   hud.setStability(ghostValue);
   hud.setMiningProgress(0);
   hud.setPrompt(null);
@@ -227,8 +229,8 @@ function stageCollapseShot({ world, player, hud, camera, screens, info, lens, fi
 
   aimCamera(
     camera,
-    { x: lip.x + 1.5, y: base + 8, z: CHASM_SHOT_Z - 9 },
-    { x: lip.x + 2, y: base + 3.5, z: CHASM_SHOT_Z },
+    { x: towerX - 7, y: base + 3.4, z: CHASM_SHOT_Z + 10 },
+    { x: towerX + 6, y: base + 7.2, z: CHASM_SHOT_Z - 2 },
   );
 
   run.hearts = 1;
@@ -240,10 +242,10 @@ function stageCollapseShot({ world, player, hud, camera, screens, info, lens, fi
   run.blocksPlaced = 72;
   run.longestSpan = 9;
   dressHud(hud, run, inventory);
-  hud.setTremor({ text: 'TREMOR — hold on', tone: 'active' });
+  hud.setTremor({ text: 'TREMOR — hold on', tone: 'active', seconds: 4, progress: 0.66 });
   hud.setStability(null);
   hud.setPrompt(null);
-  hud.setDamageVignette(1);
+  hud.setDamageVignette(0.55);
   beaconDisplay.setDelivered(run.delivered);
   hud.compass.setTarget(null);
   screens.setScreen(null);
@@ -331,10 +333,13 @@ function buildStoneArchBridge(world, field) {
   for (let i = 0; i < ARCH_PROFILE.length; i += 1) {
     const x = ARCH_LEFT + i;
     const keep = ARCH_PROFILE[i];
-    for (let y = floors.get(x) + 1; y <= deck - keep - 1; y += 1) world.set(x, y, z - 1, AIR);
-    // A lantern set into the masonry at the arch springing traces the ring in amber.
-    const rim = deck - keep;
-    if (world.get(x, rim, z - 1) === STONE) world.set(x, rim, z - 1, LANTERN);
+    // The arch is cut clean through both faces of the wall, so it reads from either bank.
+    for (const face of [z - 1, z + 1]) {
+      for (let y = floors.get(x) + 1; y <= deck - keep - 1; y += 1) world.set(x, y, face, AIR);
+      // A lantern set into the masonry at the arch springing traces the ring in amber.
+      const rim = deck - keep;
+      if (world.get(x, rim, face) === STONE) world.set(x, rim, face, LANTERN);
+    }
   }
 
   // A four-deep deck with a parapet on each outer edge.
@@ -371,12 +376,11 @@ function stageVictoryShot({ world, player, hud, camera, screens, run, inventory,
   const beacon = info.beacon;
   // South of the bridge and a little above it: the deck and its arch fill the lower left, the lit
   // tower stands clear of the card on the right.
-  placePlayer(player, camera, 50, bridge.deck + 8, 72, 0, -0.34, 4);
-  aimCamera(
-    camera,
-    { x: 50, y: bridge.deck + 8, z: 72 },
-    { x: 51, y: bridge.deck - 4, z: 47 },
-  );
+  const midX = (bridge.x0 + bridge.x1) / 2;
+  const from = { x: bridge.x0 - 8, y: bridge.deck + 10, z: bridge.z - 18 };
+  const to = { x: midX + 5, y: bridge.deck - 2, z: bridge.z + 2 };
+  placePlayer(player, camera, from.x, from.y - PLAYER_EYE_HEIGHT, from.z, 0, 0, 4);
+  aimCamera(camera, from, to);
 
   hud.setMode('won');
   hud.setPrompt(null);

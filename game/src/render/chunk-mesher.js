@@ -1,392 +1,47 @@
 // Turns the voxel grid into three.js geometry, one 16-cube chunk at a time. A face is emitted only
-// when the neighbour does not hide it, and is painted from a small procedural texture atlas drawn on
-// a canvas at boot. Each vertex carries a face-direction shade and a three-sample ambient occlusion
-// term so corners read. Glass goes to a translucent group, lanterns and finds to an unlit glow group,
-// everything else to one opaque mesh. Rebuilds are on demand: the world's dirty list is all it takes.
+// when its neighbour does not hide it, and is painted from the atlas in render/texture-atlas.js.
+// Every vertex carries a face-direction shade and a three-sample ambient occlusion term, so sunlit
+// tops glow, shaded flanks fall to cool blue and corners read. Glass goes to a translucent group,
+// glow blocks to an unlit group, everything else to one opaque mesh. Rebuilds are incremental: the
+// world's dirty list is all it takes.
 
 import * as THREE from 'three';
 import { AIR, GLASS, blockKind, isGlow, isOpaque } from '../sim/blocks.js';
 import { CHUNK_SIZE, chunkKey } from '../sim/world.js';
-
-const ATLAS_COLUMNS = 5;
-const TILE_PIXELS = 16;
-const ATLAS_PIXELS = ATLAS_COLUMNS * TILE_PIXELS;
-
-/** Atlas slots in drawing order; block faces name one of these. */
-const TILE_NAMES = [
-  'grass_top', 'grass_side', 'dirt', 'stone',
-  'timber_side', 'timber_top', 'bark', 'leaf',
-  'girder', 'glass', 'lantern', 'ore',
-  'bedrock', 'heartstone', 'forge', 'forge_top',
-  'flag', 'flag_top',
-];
-
-const TILE_INDEX = new Map(TILE_NAMES.map((name, index) => [name, index]));
-
-const PALETTE = {
-  grass_top: '#6f9a4b',
-  grass_side: '#8a6340',
-  grass_blade: '#6f9a4b',
-  dirt: '#8a6340',
-  stone: '#7d828c',
-  timber_side: '#a9763f',
-  timber_top: '#b98a55',
-  bark: '#5a4531',
-  leaf: '#4f7d3d',
-  girder: '#c3bcae',
-  glass: '#bcdce6',
-  lantern: '#ffcf7a',
-  ore: '#7d828c',
-  ore_fleck: '#6fe0c6',
-  bedrock: '#3a3d47',
-  heartstone: '#ff9a5c',
-  heartstone_core: '#ffe6b8',
-  forge: '#6c6157',
-  forge_coal: '#ff7a3c',
-  flag: '#f0b45a',
-  flag_cloth: '#c8743a',
-};
+import { TILE_RECTS, createTextureAtlas } from './texture-atlas.js';
 
 /**
- * The six cube faces: outward normal, which axis it faces along, four corners counter-clockwise seen
- * from outside, which atlas slot it draws (top/side/bottom) and its directional shade.
+ * The six cube faces: outward normal, the axis it faces along, four corners counter-clockwise seen
+ * from outside, the atlas slot it samples (top/side/bottom) and its directional shade. The shades
+ * are tuned for a low sun in the west: tops hot, east faces lit, west faces in cool shade.
  */
 const FACES = [
-  { normal: [1, 0, 0], axis: 0, corners: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]], slot: 'side', shade: 0.9 },
+  { normal: [1, 0, 0], axis: 0, corners: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]], slot: 'side', shade: 1.02 },
   { normal: [-1, 0, 0], axis: 0, corners: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]], slot: 'side', shade: 0.8 },
-  { normal: [0, 1, 0], axis: 1, corners: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], slot: 'top', shade: 1.0 },
-  { normal: [0, -1, 0], axis: 1, corners: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], slot: 'bottom', shade: 0.55 },
-  { normal: [0, 0, 1], axis: 2, corners: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], slot: 'side', shade: 0.96 },
-  { normal: [0, 0, -1], axis: 2, corners: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]], slot: 'side', shade: 0.76 },
+  { normal: [0, 1, 0], axis: 1, corners: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], slot: 'top', shade: 1.14 },
+  { normal: [0, -1, 0], axis: 1, corners: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], slot: 'bottom', shade: 0.5 },
+  { normal: [0, 0, 1], axis: 2, corners: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], slot: 'side', shade: 1.06 },
+  { normal: [0, 0, -1], axis: 2, corners: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]], slot: 'side', shade: 0.86 },
 ];
 
 const QUAD_UVS = [[0, 0], [1, 0], [1, 1], [0, 1]];
 
 /** Ambient occlusion by how many of the three blocks around a vertex are solid: 0 dark, 3 open. */
-const AO_BRIGHTNESS = [0.52, 0.7, 0.85, 1.0];
-
-function hexToRgb(hex) {
-  const value = Number.parseInt(hex.slice(1), 16);
-  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-}
-
-/** Deterministic pixel hash in [0, 1) for the procedural tiles. */
-function pixelNoise(x, y, salt) {
-  let h = Math.imul(x + 1, 374761393) + Math.imul(y + 1, 668265263) + Math.imul(salt + 1, 1442695041);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-
-function shadeHex(hex, factor, alpha = 1) {
-  const [r, g, b] = hexToRgb(hex);
-  const clamp = (value) => Math.max(0, Math.min(255, Math.round(value)));
-  if (alpha >= 1) return `rgb(${clamp(r * factor)},${clamp(g * factor)},${clamp(b * factor)})`;
-  return `rgba(${clamp(r * factor)},${clamp(g * factor)},${clamp(b * factor)},${alpha})`;
-}
-
-function setPixel(ctx, ox, oy, x, y, color) {
-  ctx.fillStyle = color;
-  ctx.fillRect(ox + x, oy + y, 1, 1);
-}
-
-/** Fill a tile with a base colour plus per-pixel grain. */
-function fillGrain(ctx, ox, oy, color, grain, salt) {
-  for (let y = 0; y < TILE_PIXELS; y += 1) {
-    for (let x = 0; x < TILE_PIXELS; x += 1) {
-      const factor = 1 + (pixelNoise(x, y, salt) - 0.5) * grain;
-      setPixel(ctx, ox, oy, x, y, shadeHex(color, factor));
-    }
-  }
-}
-
-/** Scatter `count` highlight or shadow pixels of one colour over a tile. */
-function speckle(ctx, ox, oy, count, color, salt, inset = 1, size = 1) {
-  for (let i = 0; i < count; i += 1) {
-    const x = inset + Math.floor(pixelNoise(i, 3, salt) * (TILE_PIXELS - inset * 2));
-    const y = inset + Math.floor(pixelNoise(i, 8, salt) * (TILE_PIXELS - inset * 2));
-    ctx.fillStyle = color;
-    ctx.fillRect(ox + x, oy + y, size, size);
-  }
-}
-
-function paintGrassTop(ctx, ox, oy, salt) {
-  fillGrain(ctx, ox, oy, PALETTE.grass_top, 0.28, salt);
-  speckle(ctx, ox, oy, 14, shadeHex(PALETTE.grass_top, 0.78), salt);
-  speckle(ctx, ox, oy, 6, shadeHex(PALETTE.grass_top, 1.2), salt + 11);
-}
-
-function paintGrassSide(ctx, ox, oy, salt) {
-  fillGrain(ctx, ox, oy, PALETTE.grass_side, 0.24, salt);
-  for (let x = 0; x < TILE_PIXELS; x += 1) {
-    const depth = 3 + Math.floor(pixelNoise(x, 1, salt) * 3);
-    for (let y = 0; y < depth; y += 1) {
-      const factor = 1 + (pixelNoise(x, y, salt + 5) - 0.5) * 0.22;
-      setPixel(ctx, ox, oy, x, y, shadeHex(PALETTE.grass_blade, factor));
-    }
-  }
-}
-
-function paintDirt(ctx, ox, oy, salt) {
-  fillGrain(ctx, ox, oy, PALETTE.dirt, 0.26, salt);
-  speckle(ctx, ox, oy, 7, shadeHex(PALETTE.dirt, 1.22), salt, 1, 2);
-  speckle(ctx, ox, oy, 5, shadeHex(PALETTE.dirt, 0.72), salt + 3);
-}
-
-function paintStone(ctx, ox, oy, salt) {
-  fillGrain(ctx, ox, oy, PALETTE.stone, 0.16, salt);
-  for (let i = 0; i < 4; i += 1) {
-    const startX = Math.floor(pixelNoise(i, 2, salt) * 12);
-    const startY = Math.floor(pixelNoise(i, 7, salt) * 12);
-    for (let step = 0; step < 4; step += 1) {
-      setPixel(ctx, ox, oy, startX + step, startY + Math.floor(step / 2), shadeHex(PALETTE.stone, 0.72));
-    }
-  }
-  speckle(ctx, ox, oy, 5, shadeHex(PALETTE.stone, 1.24), salt + 5);
-}
-
-function paintTimberSide(ctx, ox, oy, salt) {
-  fillGrain(ctx, ox, oy, PALETTE.timber_side, 0.18, salt);
-  for (let x = 1; x < TILE_PIXELS; x += 4) {
-    for (let y = 0; y < TILE_PIXELS; y += 1) setPixel(ctx, ox, oy, x, y, shadeHex(PALETTE.timber_side, 0.8));
-  }
-  for (let i = 0; i < 3; i += 1) {
-    const x = 2 + Math.floor(pixelNoise(i, 4, salt) * 11);
-    const y = 3 + Math.floor(pixelNoise(i, 8, salt) * 9);
-    setPixel(ctx, ox, oy, x, y, shadeHex(PALETTE.timber_side, 0.66));
-    setPixel(ctx, ox, oy, x + 1, y, shadeHex(PALETTE.timber_side, 0.74));
-  }
-}
-
-function paintTimberTop(ctx, ox, oy, salt) {
-  fillGrain(ctx, ox, oy, PALETTE.timber_top, 0.14, salt);
-  for (let y = 0; y < TILE_PIXELS; y += 1) {
-    for (let x = 0; x < TILE_PIXELS; x += 1) {
-      if (Math.sin(Math.hypot(x - 7.5, y - 7.5) * 1.7) > 0.45) setPixel(ctx, ox, oy, x, y, shadeHex(PALETTE.timber_top, 0.82));
-    }
-  }
-}
-
-function paintBark(ctx, ox, oy, salt) {
-  fillGrain(ctx, ox, oy, PALETTE.bark, 0.3, salt);
-  for (let x = 0; x < TILE_PIXELS; x += 1) {
-    if (pixelNoise(x, 2, salt) <= 0.62) continue;
-    for (let y = 0; y < TILE_PIXELS; y += 1) {
-      if (pixelNoise(x, y, salt + 2) > 0.25) setPixel(ctx, ox, oy, x, y, shadeHex(PALETTE.bark, 0.7));
-    }
-  }
-}
-
-function paintLeaf(ctx, ox, oy, salt) {
-  fillGrain(ctx, ox, oy, PALETTE.leaf, 0.4, salt);
-  for (let i = 0; i < 10; i += 1) {
-    const x = Math.floor(pixelNoise(i, 3, salt) * 15);
-    const y = Math.floor(pixelNoise(i, 6, salt) * 15);
-    setPixel(ctx, ox, oy, x, y, shadeHex(PALETTE.leaf, 0.6));
-    setPixel(ctx, ox, oy, x + 1, y + 1, shadeHex(PALETTE.leaf, 1.28));
-  }
-}
-
-function paintGirder(ctx, ox, oy, salt) {
-  fillGrain(ctx, ox, oy, PALETTE.girder, 0.12, salt);
-  for (let i = 0; i < TILE_PIXELS; i += 1) {
-    setPixel(ctx, ox, oy, i, 0, shadeHex(PALETTE.girder, 0.46));
-    setPixel(ctx, ox, oy, i, TILE_PIXELS - 1, shadeHex(PALETTE.girder, 0.46));
-    setPixel(ctx, ox, oy, 0, i, shadeHex(PALETTE.girder, 0.46));
-    setPixel(ctx, ox, oy, TILE_PIXELS - 1, i, shadeHex(PALETTE.girder, 0.46));
-  }
-  for (let y = 2; y < 14; y += 1) {
-    for (let x = 2; x < 14; x += 1) if ((x + y) % 7 < 2) setPixel(ctx, ox, oy, x, y, shadeHex(PALETTE.girder, 0.6));
-  }
-  // Rivet heads at the corners and across the web.
-  for (const [x, y] of [[3, 3], [12, 3], [3, 12], [12, 12], [7, 7], [8, 8]]) setPixel(ctx, ox, oy, x, y, shadeHex('#f4e6c8', 1));
-  for (let i = 2; i < 14; i += 1) setPixel(ctx, ox, oy, i, 7, shadeHex('#8f7a58', 0.9));
-}
-
-function paintGlass(ctx, ox, oy, salt) {
-  fillGrain(ctx, ox, oy, PALETTE.glass, 0.1, salt);
-  for (let i = 1; i < TILE_PIXELS - 1; i += 1) {
-    setPixel(ctx, ox, oy, i, 1, shadeHex(PALETTE.glass, 1.22));
-    setPixel(ctx, ox, oy, 1, i, shadeHex(PALETTE.glass, 1.22));
-  }
-  for (let i = 0; i < 6; i += 1) setPixel(ctx, ox, oy, 4 + i, 10 - i, shadeHex(PALETTE.glass, 1.35));
-}
-
-function paintLantern(ctx, ox, oy, salt) {
-  fillGrain(ctx, ox, oy, PALETTE.lantern, 0.1, salt);
-  for (let y = 0; y < TILE_PIXELS; y += 1) {
-    for (let x = 0; x < TILE_PIXELS; x += 1) {
-      if (x < 2 || y < 2 || x > TILE_PIXELS - 3 || y > TILE_PIXELS - 3) {
-        setPixel(ctx, ox, oy, x, y, shadeHex('#6b4a2a', 1 + (pixelNoise(x, y, salt) - 0.5) * 0.2));
-        continue;
-      }
-      const glow = 1.25 - Math.hypot(x - 7.5, y - 7.5) * 0.06;
-      setPixel(ctx, ox, oy, x, y, shadeHex(PALETTE.lantern, glow));
-    }
-  }
-  // A timber cross-brace over the lantern glass.
-  for (let i = 3; i < 13; i += 1) {
-    setPixel(ctx, ox, oy, i, 8, shadeHex('#a9763f', 1));
-    setPixel(ctx, ox, oy, 8, i, shadeHex('#a9763f', 1));
-  }
-}
-
-function paintOre(ctx, ox, oy, salt) {
-  fillGrain(ctx, ox, oy, PALETTE.ore, 0.14, salt);
-  for (let i = 0; i < 6; i += 1) {
-    const x = 2 + Math.floor(pixelNoise(i, 3, salt) * 11);
-    const y = 2 + Math.floor(pixelNoise(i, 8, salt) * 11);
-    setPixel(ctx, ox, oy, x, y, PALETTE.ore_fleck);
-    setPixel(ctx, ox, oy, x + 1, y, shadeHex(PALETTE.ore_fleck, 0.78));
-    setPixel(ctx, ox, oy, x, y + 1, shadeHex(PALETTE.ore_fleck, 0.66));
-    setPixel(ctx, ox, oy, x + 1, y - 1, shadeHex(PALETTE.ore_fleck, 1.3));
-  }
-}
-
-function paintHeartstone(ctx, ox, oy, salt) {
-  // A faceted ember crystal: concentric bright rings around a white-hot core.
-  fillGrain(ctx, ox, oy, PALETTE.heartstone, 0.16, salt);
-  for (let y = 0; y < TILE_PIXELS; y += 1) {
-    for (let x = 0; x < TILE_PIXELS; x += 1) {
-      const d = Math.hypot(x - 7.5, y - 7.5) / 7.5;
-      if (d > 1.02) setPixel(ctx, ox, oy, x, y, shadeHex('#7a3a22', 1));
-      else if (d < 0.34) setPixel(ctx, ox, oy, x, y, PALETTE.heartstone_core);
-      else if (d < 0.72) setPixel(ctx, ox, oy, x, y, shadeHex(PALETTE.heartstone, 1.18 + (pixelNoise(x, y, salt) - 0.5) * 0.18));
-    }
-  }
-  for (let i = 0; i < 5; i += 1) setPixel(ctx, ox, oy, 2 + i * 3, 2 + ((i * 5) % 11), PALETTE.heartstone_core);
-}
-
-function paintForge(ctx, ox, oy, salt) {
-  fillGrain(ctx, ox, oy, PALETTE.forge, 0.24, salt);
-  for (let y = 4; y < 13; y += 1) {
-    for (let x = 3; x < 13; x += 1) setPixel(ctx, ox, oy, x, y, shadeHex('#2a2420', 1));
-  }
-  for (let i = 0; i < 7; i += 1) {
-    const x = 4 + Math.floor(pixelNoise(i, 2, salt) * 8);
-    const y = 6 + Math.floor(pixelNoise(i, 6, salt) * 6);
-    setPixel(ctx, ox, oy, x, y, PALETTE.forge_coal);
-    setPixel(ctx, ox, oy, x, y + 1, shadeHex(PALETTE.forge_coal, 0.7));
-  }
-}
-
-function paintForgeTop(ctx, ox, oy, salt) {
-  fillGrain(ctx, ox, oy, PALETTE.forge, 0.2, salt);
-  for (let y = 5; y < 12; y += 1) {
-    for (let x = 5; x < 12; x += 1) {
-      setPixel(ctx, ox, oy, x, y, shadeHex(PALETTE.forge_coal, 0.9 + (pixelNoise(x, y, salt) - 0.5) * 0.4));
-    }
-  }
-  for (let i = 0; i < 4; i += 1) setPixel(ctx, ox, oy, 6 + i * 2, 8, PALETTE.heartstone_core);
-}
-
-function paintFlag(ctx, ox, oy, salt) {
-  fillGrain(ctx, ox, oy, '#40382c', 0.2, salt);
-  for (let x = 6; x <= 8; x += 1) {
-    for (let y = 0; y < TILE_PIXELS; y += 1) setPixel(ctx, ox, oy, x, y, shadeHex('#8f7a58', 1));
-  }
-  for (let y = 1; y < 10; y += 1) {
-    for (let x = 9; x < 15; x += 1) setPixel(ctx, ox, oy, x, y, shadeHex(PALETTE.flag_cloth, 1 + (pixelNoise(x, y, salt) - 0.5) * 0.2));
-  }
-  for (let i = 0; i < 4; i += 1) setPixel(ctx, ox, oy, 11 + (i % 2), 3 + i, PALETTE.flag);
-}
-
-function paintFlagTop(ctx, ox, oy, salt) {
-  fillGrain(ctx, ox, oy, '#40382c', 0.2, salt);
-  for (let y = 2; y < 14; y += 1) {
-    for (let x = 7; x < 9; x += 1) setPixel(ctx, ox, oy, x, y, shadeHex('#8f7a58', 1));
-  }
-  for (let x = 8; x < 15; x += 1) setPixel(ctx, ox, oy, x, 3, PALETTE.flag);
-}
-
-function paintBedrock(ctx, ox, oy, salt) {
-  fillGrain(ctx, ox, oy, PALETTE.bedrock, 0.46, salt);
-  for (let y = 0; y < TILE_PIXELS; y += 4) {
-    for (let x = 0; x < TILE_PIXELS; x += 4) {
-      ctx.fillStyle = shadeHex(PALETTE.bedrock, 0.85 + pixelNoise(x, y, salt + 9) * 0.35);
-      ctx.fillRect(ox + x, oy + y, 4, 4);
-    }
-  }
-}
-
-const TILE_PAINTERS = {
-  grass_top: paintGrassTop,
-  grass_side: paintGrassSide,
-  dirt: paintDirt,
-  stone: paintStone,
-  timber_side: paintTimberSide,
-  timber_top: paintTimberTop,
-  bark: paintBark,
-  leaf: paintLeaf,
-  girder: paintGirder,
-  glass: paintGlass,
-  lantern: paintLantern,
-  ore: paintOre,
-  heartstone: paintHeartstone,
-  forge: paintForge,
-  forge_top: paintForgeTop,
-  flag: paintFlag,
-  flag_top: paintFlagTop,
-  bedrock: paintBedrock,
-};
-
-function paintTile(ctx, name, ox, oy) {
-  const salt = TILE_NAMES.indexOf(name) * 17 + 3;
-  (TILE_PAINTERS[name] ?? paintBedrock)(ctx, ox, oy, salt);
-}
+const AO_BRIGHTNESS = [0.58, 0.74, 0.88, 1.0];
 
 /**
- * Draw the atlas and wrap it in a nearest-filtered texture: crisp voxels at any distance, and no
- * mip levels to bleed one tile into its neighbour.
- */
-export function createTextureAtlas() {
-  const canvas = document.createElement('canvas');
-  canvas.width = ATLAS_PIXELS;
-  canvas.height = ATLAS_PIXELS;
-  const ctx = canvas.getContext('2d');
-  ctx.imageSmoothingEnabled = false;
-  for (let index = 0; index < TILE_NAMES.length; index += 1) {
-    const ox = (index % ATLAS_COLUMNS) * TILE_PIXELS;
-    const oy = Math.floor(index / ATLAS_COLUMNS) * TILE_PIXELS;
-    paintTile(ctx, TILE_NAMES[index], ox, oy);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.magFilter = THREE.NearestFilter;
-  texture.minFilter = THREE.NearestFilter;
-  texture.generateMipmaps = false;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.needsUpdate = true;
-  return { texture, canvas };
-}
-
-/** A tile's atlas rectangle in UV space, inset by half a texel to avoid neighbour bleed. */
-function tileRect(tileName) {
-  const index = TILE_INDEX.get(tileName) ?? TILE_INDEX.get('stone');
-  const col = index % ATLAS_COLUMNS;
-  const row = Math.floor(index / ATLAS_COLUMNS);
-  const inset = 0.5 / ATLAS_PIXELS;
-  return {
-    u0: (col * TILE_PIXELS) / ATLAS_PIXELS + inset,
-    v1: 1 - (row * TILE_PIXELS) / ATLAS_PIXELS - inset,
-    u1: ((col + 1) * TILE_PIXELS) / ATLAS_PIXELS - inset,
-    v0: 1 - ((row + 1) * TILE_PIXELS) / ATLAS_PIXELS + inset,
-  };
-}
-
-const TILE_RECTS = new Map(TILE_NAMES.map((name) => [name, tileRect(name)]));
-
-/**
- * Per-block brightness: deeper blocks sit in dimmer air, and a deterministic jitter breaks up big
- * flat faces so a canyon wall reads as rock rather than paint. Lanterns skip this.
+ * Per-block brightness: shallow blocks sit in brighter air, deep ones in shade, and a deterministic
+ * jitter breaks up flat faces so a wall reads as rock. Glow blocks skip this.
  */
 function voxelShade(x, y, z) {
   let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1442695041);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   const jitter = ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   const depth = Math.max(0, Math.min(1, (y - 4) / 26));
-  return (0.8 + 0.2 * depth) * (0.96 + jitter * 0.08);
+  return (0.86 + 0.16 * depth) * (0.97 + jitter * 0.06);
 }
 
-/** How many of the blocks touching a face corner are solid, 0..3: ambient occlusion. */
+/** How many blocks touching a face corner are solid, 0..3: ambient occlusion. */
 function cornerOcclusion(world, x, y, z, face, corner) {
   const base = [x + face.normal[0], y + face.normal[1], z + face.normal[2]];
   const axes = [0, 1, 2].filter((axis) => axis !== face.axis);
@@ -458,7 +113,7 @@ export function buildChunkGeometry(world, cx, cy, cz) {
           if (isOpaque(neighbour)) continue;
           if (translucent && neighbour === GLASS) continue;
           const tile = tileFor(id, face.slot);
-          if (glowing) pushFace(glow, world, x, y, z, face, tile, { ao: false, brightness: 1.2 });
+          if (glowing) pushFace(glow, world, x, y, z, face, tile, { ao: false, brightness: 1.28 });
           else if (translucent) pushFace(glass, world, x, y, z, face, tile, { ao: true, brightness: shade });
           else pushFace(opaque, world, x, y, z, face, tile, { ao: true, brightness: shade });
         }
@@ -486,9 +141,9 @@ function toGeometry(buffers) {
 }
 
 /**
- * Owns the meshes for the world: builds them at boot, rebuilds only the chunks the world reports
- * dirty, and disposes replaced geometry. Each chunk becomes up to three meshes sharing one material
- * per group.
+ * Owns the meshes for the world: builds at boot, rebuilds only the chunks the world reports dirty,
+ * and disposes replaced geometry. Each chunk becomes up to three meshes sharing one material per
+ * group. Vertex colours are multiplied into the atlas, which is what gives the golden-hour contrast.
  */
 export function createChunkMeshManager(scene, world) {
   const atlas = createTextureAtlas();
@@ -497,11 +152,11 @@ export function createChunkMeshManager(scene, world) {
     map: atlas.texture,
     vertexColors: true,
     transparent: true,
-    opacity: 0.52,
+    opacity: 0.58,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  const glowMaterial = new THREE.MeshBasicMaterial({ map: atlas.texture, vertexColors: true });
+  const glowMaterial = new THREE.MeshBasicMaterial({ map: atlas.texture, vertexColors: true, toneMapped: false });
   const groups = [['opaque', opaqueMaterial], ['glass', glassMaterial], ['glow', glowMaterial]];
   const chunks = new Map();
   const stats = { chunks: 0, faces: 0, rebuilds: 0 };

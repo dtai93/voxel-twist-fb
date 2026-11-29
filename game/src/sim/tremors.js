@@ -69,6 +69,11 @@ export function createTremorSchedule({
       untilStart,
       untilEnd,
       warning: !active && untilStart <= warning,
+      // What the HUD bar fills with: quake remaining while shaking, countdown otherwise.
+      seconds: active ? Math.ceil(untilEnd) : Math.ceil(untilStart),
+      progress: active
+        ? Math.max(0, Math.min(1, untilEnd / duration))
+        : Math.max(0, Math.min(1, 1 - untilStart / 60)),
       started,
       ended,
     };
@@ -108,7 +113,9 @@ export function createTremorSchedule({
 
 /** Banner wording: "Tremor in 7s", "TREMOR — hold on", "Next tremor in 31s". */
 export function tremorBanner(state) {
-  if (state.active) return { text: 'TREMOR — hold on', tone: 'active' };
-  if (state.warning) return { text: `Tremor in ${Math.max(1, Math.ceil(state.untilStart))}s`, tone: 'warning' };
-  return { text: `Next tremor in ${Math.ceil(state.untilStart)}s`, tone: 'calm' };
+  const seconds = state.seconds ?? Math.ceil(state.untilStart);
+  const progress = state.progress ?? 0;
+  if (state.active) return { text: 'TREMOR — hold on', tone: 'active', seconds, progress };
+  if (state.warning) return { text: `Tremor in ${Math.max(1, seconds)}s`, tone: 'warning', seconds, progress };
+  return { text: `Next tremor in ${seconds}s`, tone: 'calm', seconds, progress };
 }

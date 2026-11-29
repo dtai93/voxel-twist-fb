@@ -49,11 +49,12 @@ import {
   tickRun,
 } from './sim/run.js';
 import { longestSurvivingSpan, spanLabel } from './sim/span.js';
-import { createRenderScene } from './render/scene.js';
+import { createRenderScene, SUN_DIRECTION } from './render/scene.js';
 import { createChunkMeshManager } from './render/chunk-mesher.js';
 import { createEffects } from './render/effects.js';
 import { createStabilityLens } from './render/stability-lens.js';
 import { createBeaconDisplay } from './render/beacon.js';
+import { createAtmosphere } from './render/atmosphere.js';
 import { createHud } from './ui/hud.js';
 import { createScreens } from './ui/screens.js';
 import { bearingToTarget } from './ui/compass.js';
@@ -97,6 +98,7 @@ const hud = createHud(hudRoot);
 const screens = createScreens(hudRoot);
 
 const effects = createEffects({ scene: view.scene });
+const atmosphere = createAtmosphere({ scene: view.scene, world, sunDirection: SUN_DIRECTION });
 const lens = createStabilityLens({ scene: view.scene, world, field, labelRoot: hudRoot });
 const collapse = createCollapseSystem({ world, field, seed, onEvent: handleCollapseEvent });
 const beaconDisplay = createBeaconDisplay({ scene: view.scene, beacon: info.beacon });
@@ -602,6 +604,7 @@ function frame(now) {
   effects.update(phase === 'playing' ? dt : 0, collapse.debris);
   lens.update(phase === 'playing' ? dt : 0, view.camera);
   beaconDisplay.update(dt);
+  atmosphere.update(dt);
   view.render();
 }
 
@@ -659,6 +662,7 @@ if (shotName) {
     effects.update(0, collapse.debris);
     lens.update(0, view.camera);
     beaconDisplay.update(0.016);
+    atmosphere.update(0.5);
     view.render();
     painted += 1;
     if (painted < 2) requestAnimationFrame(paintShot);

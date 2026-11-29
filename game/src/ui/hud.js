@@ -1,18 +1,24 @@
-// The in-game furniture, drawn with plain DOM over the canvas: crosshair and mining meter, the
-// five-slot hotbar with finite counts, the objective card, the compass, the tremor banner, hearts,
-// score and finds, the aimed-block readout, the lens legend, interaction prompt, a tips line that
-// fades after the first minute, and the damage flash. No three.js: the HUD only reads block
-// definitions so its swatches match the world. The full screens live in ui/screens.js.
+// The in-game furniture, drawn with plain DOM over the canvas. Two large, always-visible panels carry
+// the whole game state so it still reads when the picture is shrunk:
+//   top left  — the goal: heartstones big, five pips, a progress bar and the score.
+//   top right — the twist: the load rule, an arc gauge for the stability of what is being aimed at,
+//               the tremor countdown with its bar, and the lens legend.
+// Alongside them: crosshair, mining meter, hotbar with finite counts, compass, prompt, toasts, tips
+// and the damage flash. The projected "will fall" label lives in the lens, not here, so a verdict is
+// never printed twice. No three.js: swatches read block definitions only.
 
 import { PLACEABLE_KINDS, blockKind } from '../sim/blocks.js';
 import { MAX_HEARTS } from '../sim/run.js';
-import { stabilityLabel, stabilityVerdict } from '../sim/stability.js';
+import { stabilityVerdict } from '../sim/stability.js';
 import { createCompass } from './compass.js';
 
 /** The rule every player-facing screen repeats, in one sentence. */
 export const TWIST_SENTENCE = 'Nothing floats: every block must hold its own weight.';
 
 const TIPS = 'WASD walk · Space jump · Left click mine · Right click place · E interact · R restart';
+/** The gauge's semicircle: radius 92 from (24, 118) to (208, 118), so its length is pi * 92. */
+const GAUGE_PATH = 'M24 118 A92 92 0 0 1 208 118';
+const GAUGE_LENGTH = Math.PI * 92;
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -27,8 +33,78 @@ export function createHud(root) {
   root.dataset.mode = 'title';
   root.replaceChildren();
 
-  const brand = element('div', 'hud-brand', 'LOADSTONE');
-  const twist = element('div', 'hud-twist', TWIST_SENTENCE);
+  // ---- Top-left goal panel ------------------------------------------------------------------
+  const goalPanel = element('section', 'goal-panel');
+  goalPanel.setAttribute('aria-label', 'Expedition progress');
+  goalPanel.append(element('div', 'goal-label', 'Heartstones'));
+  const goalNumber = element('div', 'goal-number');
+  const findsValue = element('span', 'finds-value', '0 / 5');
+  goalNumber.appendChild(findsValue);
+  const pips = element('div', 'goal-pips');
+  const findPips = Array.from({ length: 5 }, () => {
+    const pip = element('span', 'goal-pip', '◆');
+    pip.dataset.lit = 'no';
+    pips.appendChild(pip);
+    return pip;
+  });
+  const goalBar = element('div', 'goal-bar');
+  const goalFill = element('span');
+  goalBar.appendChild(goalFill);
+  const goalScore = element('div', 'goal-score');
+  goalScore.append(element('span', 'goal-label', 'Score'), element('span', 'score-value', '0'));
+  const scoreValue = goalScore.querySelector('.score-value');
+  const carrying = element('div', 'goal-carry', 'nothing carried');
+  goalPanel.append(goalNumber, pips, goalBar, goalScore, carrying);
+
+  // ---- Top-right twist panel ----------------------------------------------------------------
+  const twistPanel = element('aside', 'twist-panel');
+  twistPanel.setAttribute('aria-label', 'The load rule');
+  twistPanel.append(element('div', 'panel-title', 'The Load Rule'));
+  twistPanel.append(element('p', 'panel-rule', 'Nothing floats.'));
+  twistPanel.append(element('p', 'panel-sub', 'Every block must hold its own weight.'));
+
+  const aim = element('div', 'aim-block');
+  aim.append(element('div', 'aim-label', 'Stability of aim'));
+  const gauge = element('div', 'aim-gauge');
+  gauge.innerHTML = `
+    <svg viewBox="0 0 232 130" aria-hidden="true">
+      <defs>
+        <linearGradient id="gauge-tone" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#e8684a"></stop>
+          <stop offset="0.5" stop-color="#f0c75a"></stop>
+          <stop offset="1" stop-color="#62d98a"></stop>
+        </linearGradient>
+      </defs>
+      <path class="gauge-track" d="${GAUGE_PATH}"></path>
+      <path class="gauge-fill" d="${GAUGE_PATH}" stroke-dasharray="${GAUGE_LENGTH}" stroke-dashoffset="${GAUGE_LENGTH}"></path>
+    </svg>
+    <div class="aim-value"><span class="aim-percent">—</span><span class="aim-unit">%</span></div>`;
+  const gaugeFillEl = gauge.querySelector('.gauge-fill');
+  const aimPercent = gauge.querySelector('.aim-percent');
+  const aimUnit = gauge.querySelector('.aim-unit');
+  const verdictLine = element('div', 'aim-verdict', 'aim a block');
+  aim.append(gauge, verdictLine);
+  twistPanel.appendChild(aim);
+
+  const tremorBlock = element('div', 'tremor-block');
+  const tremorTop = element('div', 'tremor-top');
+  tremorTop.append(element('span', 'tremor-label', 'Tremor'), element('span', 'tremor-count', '—'));
+  const tremorBanner = element('div', 'tremor-banner', 'Next tremor in —s');
+  tremorBanner.dataset.tone = 'calm';
+  const tremorBar = element('div', 'tremor-bar');
+  const tremorFill = element('span');
+  tremorBar.appendChild(tremorFill);
+  tremorBlock.append(tremorTop, tremorBanner, tremorBar);
+  twistPanel.appendChild(tremorBlock);
+
+  const legend = element('div', 'lens-legend');
+  for (const [tone, caption] of [['safe', 'Held'], ['watch', 'Working'], ['falls', 'Will fall']]) {
+    const item = element('span', 'legend-item');
+    item.append(element('span', `legend-dot legend-dot-${tone}`), document.createTextNode(caption));
+    legend.appendChild(item);
+  }
+  const lensChip = element('span', 'lens-chip', 'T · load lens');
+  twistPanel.append(legend, lensChip);
 
   const objective = element('div', 'objective');
   objective.append(element('div', 'objective-label', 'Objective'));
@@ -44,25 +120,7 @@ export function createHud(root) {
   const miningFill = element('span');
   mining.appendChild(miningFill);
 
-  // The aimed block's load: a bar and a plain sentence, the twist's answer to a reticle.
-  const stability = element('div', 'stability-readout');
-  const stabilityBar = element('div', 'stability-bar');
-  const stabilityFill = element('span');
-  stabilityBar.appendChild(stabilityFill);
-  const stabilityText = element('div', 'stability-text', 'Stability —');
-  stability.append(stabilityBar, stabilityText);
-
-  // The lens legend: three dots, one caption each, shown only while the lens is on.
-  const legend = element('div', 'lens-legend');
-  for (const [tone, caption] of [['safe', 'held'], ['watch', 'working'], ['falls', 'will fall']]) {
-    const item = element('span', 'legend-item');
-    item.append(element('span', `legend-dot legend-dot-${tone}`), document.createTextNode(caption));
-    legend.appendChild(item);
-  }
-
-  const tremorBanner = element('div', 'tremor-banner');
-  tremorBanner.dataset.tone = 'calm';
-
+  // Hearts live bottom-left, next to the hotbar, where the eye already is.
   const hearts = element('div', 'hearts');
   const heartPips = Array.from({ length: MAX_HEARTS }, () => {
     const pip = element('span', 'heart', '♥');
@@ -70,17 +128,8 @@ export function createHud(root) {
     return pip;
   });
   hearts.setAttribute('aria-label', 'hearts');
-
-  const score = element('div', 'score');
-  score.append(element('span', 'score-label', 'Score'), element('span', 'score-value', '0'));
-  const scoreValue = score.querySelector('.score-value');
-
-  const finds = element('div', 'finds');
-  finds.append(element('span', 'finds-icon', '◆'), element('span', 'finds-value', '0 / 5'));
-  const findsValue = finds.querySelector('.finds-value');
-
   const statRow = element('div', 'stat-row');
-  statRow.append(hearts, score, finds);
+  statRow.append(hearts);
 
   const prompt = element('div', 'prompt');
   prompt.hidden = true;
@@ -90,6 +139,7 @@ export function createHud(root) {
 
   const tips = element('div', 'tips', TIPS);
   const damageFlash = element('div', 'damage-flash');
+  const vignette = element('div', 'vignette');
 
   const hotbar = element('div', 'hotbar');
   hotbar.setAttribute('role', 'toolbar');
@@ -113,14 +163,12 @@ export function createHud(root) {
   const hint = element('div', 'hint', 'Left click mine · Right click place · E interact · 1 – 5 pick · T load lens · Q peek · R restart');
 
   root.append(
-    brand,
-    twist,
+    vignette,
+    goalPanel,
+    twistPanel,
     objective,
     crosshair,
     mining,
-    stability,
-    legend,
-    tremorBanner,
     statRow,
     prompt,
     toast,
@@ -140,10 +188,11 @@ export function createHud(root) {
   function setMode(mode) {
     root.dataset.mode = mode;
     const playing = mode === 'playing' || mode === 'shot';
+    goalPanel.style.display = playing ? 'block' : 'none';
+    twistPanel.style.display = playing ? 'flex' : 'none';
     objective.style.display = playing || mode === 'paused' ? 'block' : 'none';
     crosshair.style.display = playing ? 'block' : 'none';
     mining.style.display = playing ? 'block' : 'none';
-    stability.style.display = playing ? 'block' : 'none';
     tremorBanner.style.display = playing ? 'block' : 'none';
     statRow.style.display = playing ? 'flex' : 'none';
     hotbar.style.display = playing ? 'flex' : 'none';
@@ -151,6 +200,14 @@ export function createHud(root) {
     tips.style.display = playing ? 'block' : 'none';
     compass.root.style.display = playing ? 'flex' : 'none';
     damageFlash.style.display = playing ? 'block' : 'none';
+    vignette.style.display = playing ? 'block' : 'none';
+    if (!playing) {
+      gaugeFillEl.setAttribute('stroke-dashoffset', String(GAUGE_LENGTH));
+      aimPercent.textContent = '—';
+      aimUnit.style.display = 'none';
+      verdictLine.textContent = 'aim a block';
+      verdictLine.dataset.verdict = 'idle';
+    }
   }
 
   function setObjective(text) {
@@ -167,11 +224,16 @@ export function createHud(root) {
     });
   }
 
-  /** Finds: delivered out of five, and how many are being carried right now. */
+  /** Finds: delivered out of five, carried count, pips, bar and the top-left numeral. */
   function setFinds(delivered, carried = 0, total = 5) {
-    const carry = carried > 0 ? ` · carrying ${carried}` : '';
-    findsValue.textContent = `${delivered} / ${total}${carry}`;
-    finds.dataset.carrying = carried > 0 ? 'yes' : 'no';
+    const done = Math.max(0, Math.min(total, delivered));
+    findsValue.textContent = `${done} / ${total}`;
+    goalFill.style.width = `${Math.round((done / total) * 100)}%`;
+    findPips.forEach((pip, index) => {
+      pip.dataset.lit = index < done ? 'yes' : 'no';
+    });
+    carrying.textContent = carried > 0 ? `carrying ${carried}` : 'nothing carried';
+    carrying.dataset.carrying = carried > 0 ? 'yes' : 'no';
   }
 
   /** The five hotbar rows: name, count, and whether the pack can afford one. */
@@ -188,39 +250,50 @@ export function createHud(root) {
   function setMiningProgress(progress) {
     const clamped = Math.max(0, Math.min(1, progress));
     miningFill.style.width = `${Math.round(clamped * 100)}%`;
-    // An empty meter is a stray line under the crosshair; only show it while digging.
     mining.style.opacity = clamped > 0 ? '1' : '0';
   }
 
-  /** Show the aimed block's stability, or hide the readout when nothing is under the crosshair. */
+  /**
+   * Drive the arc gauge from the stability of the aimed block (null = nothing aimed at). The big
+   * percentage and the verdict live here, in the panel; the world-projected label is the lens's.
+   */
   function setStability(value) {
     if (value == null) {
-      stability.style.opacity = '0';
+      gaugeFillEl.setAttribute('stroke-dashoffset', String(GAUGE_LENGTH));
+      aimPercent.textContent = '—';
+      aimUnit.style.display = 'none';
+      verdictLine.textContent = 'aim a block';
+      verdictLine.dataset.verdict = 'idle';
       return;
     }
-    stability.style.opacity = '1';
+    const percent = Math.max(0, Math.min(100, Math.round(value)));
     const verdict = stabilityVerdict(value);
-    stability.dataset.verdict = verdict;
-    stabilityFill.style.width = `${Math.max(0, Math.min(100, Math.round(value)))}%`;
-    stabilityText.textContent = stabilityLabel(value);
+    aimPercent.textContent = String(percent);
+    aimUnit.style.display = 'inline';
+    gaugeFillEl.setAttribute('stroke-dashoffset', String(GAUGE_LENGTH * (1 - percent / 100)));
+    verdictLine.dataset.verdict = verdict;
+    verdictLine.textContent = verdict === 'falls' ? 'Will fall' : verdict === 'failing' ? 'Failing' : verdict === 'watch' ? 'Barely holds' : 'Holds';
   }
 
-  /** The tremor banner: countdown before, "hold on" during. */
-  function setTremor({ text, tone }) {
+  /** The tremor line and its bar: countdown before, remaining time during. */
+  function setTremor({ text, tone, seconds = 0, progress = 0 }) {
     tremorBanner.textContent = text;
     tremorBanner.dataset.tone = tone;
+    tremorBanner.parentElement.dataset.tone = tone;
+    tremorFill.style.width = `${Math.round(Math.max(0, Math.min(1, progress)) * 100)}%`;
+    const count = tremorBlock.querySelector('.tremor-count');
+    count.textContent = Number.isFinite(seconds) ? `${Math.max(0, Math.round(seconds))}s` : '—';
   }
 
   /** A red pulse when debris connects or a fall bites. */
   function flashDamage() {
     damageFlash.classList.remove('is-hit');
     damageFlash.style.opacity = '';
-    // Force a reflow so the animation restarts on a second hit.
     void damageFlash.offsetWidth;
     damageFlash.classList.add('is-hit');
   }
 
-  /** Hold the damage vignette at a fixed strength so a staged scene can catch the wound. */
+  /** Hold the damage vignette so a staged scene can catch the wound. */
   function setDamageVignette(strength = 0) {
     const held = Math.max(0, Math.min(1, strength));
     damageFlash.classList.remove('is-hit');
@@ -252,12 +325,11 @@ export function createHud(root) {
     }, 2600);
   }
 
-  /** The controls tip line fades out after the first minute of a run. */
   function setTipsVisible(visible) {
     tips.dataset.visible = visible ? 'yes' : 'no';
   }
 
-  /** Show or hide the lens legend and lens-only chrome. */
+  /** The lens legend is always in the panel; a pinned or peeked lens brightens it. */
   function setLensActive(active) {
     root.dataset.lens = active ? 'on' : 'off';
   }

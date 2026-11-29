@@ -1,20 +1,34 @@
 // The four screens that are not the game: title, pause, game over and victory, plus the note shown
-// when a browser refuses pointer lock. Plain DOM over the live canvas, so the world keeps rendering
-// behind them. This module owns the markup and wording; the loop owns when each shows and the numbers.
+// when a browser refuses pointer lock. Plain DOM over the live canvas, so the real valley keeps
+// rendering behind them. The title is deliberately not a slab: the 3D hero shot carries the frame and
+// the text floats on its light edges.
+//
+// This module owns the markup and wording; the loop owns when each screen shows and the numbers.
 
 import { TWIST_SENTENCE } from './hud.js';
 
-const CONTROLS = [
+/** The pause card's longer control list; the title keeps six hints in one row. */
+const PAUSE_CONTROLS = [
   ['W A S D', 'walk'],
   ['Shift', 'sprint'],
   ['Space', 'jump'],
   ['Mouse', 'look'],
   ['Left click', 'mine'],
   ['Right click', 'place'],
-  ['E', 'take a heartstone · forge · deliver'],
+  ['E', 'take · forge · deliver'],
   ['1 – 5', 'pick a block'],
   ['T / Q', 'load lens / peek'],
   ['R', 'restart the run'],
+];
+
+/** The six hints the title screen shows in its single compact row. */
+const TITLE_HINTS = [
+  ['WASD', 'walk'],
+  ['Space', 'jump'],
+  ['L click', 'mine'],
+  ['R click', 'place'],
+  ['E', 'take · forge · deliver'],
+  ['T', 'load lens'],
 ];
 
 function element(tag, className, text) {
@@ -24,14 +38,24 @@ function element(tag, className, text) {
   return node;
 }
 
-function controlList() {
+function pauseControlList() {
   const keys = element('div', 'screen-keys');
-  for (const [key, action] of CONTROLS) {
+  for (const [key, action] of PAUSE_CONTROLS) {
     const line = element('div', 'screen-key');
     line.append(element('b', null, key), document.createTextNode(` ${action}`));
     keys.appendChild(line);
   }
   return keys;
+}
+
+function titleHints() {
+  const row = element('div', 'title-hints');
+  for (const [key, action] of TITLE_HINTS) {
+    const item = element('span', 'title-hint');
+    item.append(element('b', null, key), document.createTextNode(` ${action}`));
+    row.appendChild(item);
+  }
+  return row;
 }
 
 function statLine(label, value) {
@@ -44,24 +68,19 @@ function statLine(label, value) {
 export function createScreens(root) {
   const stack = element('div', 'screens');
 
-  // ---- Title --------------------------------------------------------------------------------
+  // ---- Title: the real valley, a huge warm LOADSTONE, the rule, the goal and one button ------
   const title = element('div', 'screen screen-title');
   const titleCard = element('div', 'title-card');
-  titleCard.append(element('div', 'title-kicker', 'A voxel expedition about weight'));
-  titleCard.append(element('h1', 'title-name', 'LOADSTONE'));
-  titleCard.append(element('div', 'title-rule'));
-  titleCard.append(element('p', 'title-twist', TWIST_SENTENCE));
-  titleCard.append(
-    element(
-      'p',
-      'title-goal',
-      'Five heartstones are lost in the valley. Carry them to the beacon across the chasm — and remember that no bridge holds itself up.',
-    ),
-  );
+  const hero = element('div', 'title-hero');
+  hero.append(element('div', 'title-kicker', 'A voxel expedition about weight'));
+  hero.append(element('h1', 'title-name', 'LOADSTONE'));
+  hero.append(element('div', 'title-rule'));
+  hero.append(element('p', 'title-twist', TWIST_SENTENCE));
+  hero.append(element('p', 'title-goal', 'Carry five heartstones across the chasm to the beacon.'));
   const playButton = element('button', 'title-play', 'Click to play');
   playButton.type = 'button';
-  titleCard.appendChild(playButton);
-  titleCard.appendChild(controlList());
+  hero.appendChild(playButton);
+  titleCard.append(hero, titleHints());
   title.appendChild(titleCard);
 
   // ---- Pause --------------------------------------------------------------------------------
@@ -69,7 +88,7 @@ export function createScreens(root) {
   const pauseCard = element('div', 'pause-card');
   pauseCard.append(element('h2', null, 'Paused'));
   pauseCard.append(element('p', 'screen-twist', TWIST_SENTENCE));
-  pauseCard.appendChild(controlList());
+  pauseCard.appendChild(pauseControlList());
   const pauseButtons = element('div', 'screen-buttons');
   const resumeButton = element('button', 'screen-button', 'Click to keep playing');
   resumeButton.type = 'button';
@@ -123,10 +142,7 @@ export function createScreens(root) {
   let onResume = () => {};
   let onRestart = () => {};
 
-  title.addEventListener('click', (event) => {
-    if (event.target === pauseRestart) return;
-    onPlay();
-  });
+  title.addEventListener('click', () => onPlay());
   pause.addEventListener('click', (event) => {
     if (event.target === pauseRestart) return;
     onResume();

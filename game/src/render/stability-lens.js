@@ -14,6 +14,8 @@ const LENS_RADIUS = 40;
 const CHUNK = 16;
 const REBUILD_BUDGET_MS = 6;
 const VISIBLE_REFRESH_SECONDS = 0.4;
+/** Lift the tint quad off its block face so the surface can never win the depth test. */
+const TINT_LIFT = 0.012;
 
 /** The six block faces as quads, counter-clockwise seen from outside. */
 const FACES = [
@@ -49,7 +51,7 @@ export function stabilityColor(value) {
 /** A held block is a faint breath of green; a failing one is a red warning you cannot miss. */
 function stabilityAlpha(value) {
   const t = Math.max(0, Math.min(1, value / 100));
-  return 0.3 + 0.62 * Math.pow(1 - t, 2.4);
+  return 0.34 + 0.6 * Math.pow(1 - t, 2.4);
 }
 
 /**
@@ -135,7 +137,11 @@ export function createStabilityLens({ scene, world, field, labelRoot }) {
             if (isOpaque(world.get(x + face.normal[0], y + face.normal[1], z + face.normal[2]))) continue;
             const shade = 0.82 + 0.18 * (face.normal[1] > 0 ? 1 : face.normal[1] < 0 ? 0.25 : 0.6);
             for (const corner of face.corners) {
-              positions.push(x + corner[0], y + corner[1], z + corner[2]);
+              positions.push(
+                x + corner[0] + face.normal[0] * TINT_LIFT,
+                y + corner[1] + face.normal[1] * TINT_LIFT,
+                z + corner[2] + face.normal[2] * TINT_LIFT,
+              );
               colors.push(r * shade, g * shade, b * shade, alpha);
             }
             indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
