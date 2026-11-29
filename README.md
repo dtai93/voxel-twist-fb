@@ -4,17 +4,19 @@
 [![rank](https://make.fun/badge/make-minecraft-01/dtai93/voxel-twist-fb/rank.svg)](https://make.fun/bounty/make-minecraft-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=make-minecraft-01)
 [![reward](https://make.fun/badge/make-minecraft-01/dtai93/voxel-twist-fb/reward.svg)](https://make.fun/bounty/make-minecraft-01?utm_source=github&utm_medium=readme&utm_campaign=make-minecraft-01)
 
-LOADSTONE is a first-person voxel expedition across a mountain valley split by a chasm: mine, build a bridge, and carry five heartstones to the beacon on the far side. The twist is load — nothing floats, every block must hold its own weight, and a lens shows which of your blocks are holding and which are about to fall.
+LOADSTONE is a first-person voxel expedition in a mountain valley split by a wide chasm: mine, forge girders, build a bridge and carry five heartstones to the beacon tower on the far side. The twist is load — nothing floats, because every block must hold its own weight, and the load lens paints your span green where it holds and red where it is about to fall.
 
-## Run it
+## Play
 
 ```sh
 node serve.ts
 ```
 
-Then open http://localhost:8080 in a desktop browser (add `?seed=7` for the world the screenshots use).
+Open http://localhost:8080 in a desktop browser. Add `?seed=7` for exactly the valley the screenshots show; without it every run gets a fresh seed.
 
-To build the hand-in dossier:
+Controls: click to lock the pointer, WASD to walk, Space to jump, left click to mine, right click to place, `E` to take a heartstone, work the forge or deliver at the beacon, `1`–`5` to pick a block, `T` for the load lens, `R` to restart.
+
+## Hand in
 
 ```sh
 # macOS / Linux / Git Bash
@@ -23,6 +25,8 @@ MAKEFUN_OUTPUT_DIR=out node main.ts
 # Windows PowerShell
 $env:MAKEFUN_OUTPUT_DIR="out"; node main.ts
 ```
+
+The hand-in copies `game/` and `screenshots/` into the output directory and writes `dossier.json`.
 
 ---
 

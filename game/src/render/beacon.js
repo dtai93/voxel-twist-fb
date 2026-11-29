@@ -1,6 +1,6 @@
 // The beacon's answer to progress: five rings around the far tower, dark until a heartstone is
-// handed over, then lit one by one, plus a soft column of light that grows with the count. It is a
-// pure decoration on top of the real beacon blocks in the world; the delivery logic never reads it.
+// handed over and then lit one by one, plus a soft column of light that grows with the count. Pure
+// decoration on top of the real beacon blocks; the delivery logic never reads it.
 
 import * as THREE from 'three';
 
@@ -24,7 +24,7 @@ export function createBeaconDisplay({ scene, beacon }) {
     });
     const ring = new THREE.Mesh(geometry, material);
     ring.rotation.x = Math.PI / 2;
-    ring.position.y = beacon.y * 0 + 2.6 + index * 0.95;
+    ring.position.y = 2.6 + index * 0.95;
     ring.name = `beacon-ring-${index + 1}`;
     group.add(ring);
     rings.push(ring);
@@ -47,7 +47,7 @@ export function createBeaconDisplay({ scene, beacon }) {
   let delivered = 0;
   let clock = 0;
 
-  /** Light `count` rings: called on every delivery and when a shot stages a run. */
+  /** Light `count` rings: every delivery, and whenever a shot stages a run. */
   function setDelivered(count) {
     delivered = Math.max(0, Math.min(RING_COUNT, count));
     rings.forEach((ring, index) => {
@@ -59,7 +59,7 @@ export function createBeaconDisplay({ scene, beacon }) {
     column.material.opacity = delivered === 0 ? 0 : 0.06 + delivered * 0.05;
   }
 
-  /** Slow idle motion: rings turn and bob so the tower feels alive without any physics. */
+  /** Idle motion: rings turn and bob so the tower feels alive without any physics. */
   function update(dt) {
     clock += dt;
     rings.forEach((ring, index) => {

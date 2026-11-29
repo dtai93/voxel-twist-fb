@@ -1,6 +1,6 @@
-// The block kinds LOADSTONE is built from: the id table, the physical properties the twist will
-// lean on (mass and span strength), how long each takes to mine, and the texture slots each face
-// takes. Pure data and tiny helpers: no three.js, no DOM.
+// LOADSTONE's block kinds, in one table. Each kind carries the numbers the twist leans on: mass,
+// cantilever `span` and mining `hardness`. Every id, name and colour is original to this game.
+// Pure data plus the tiny predicates the renderer and simulation share.
 
 export const AIR = 0;
 export const GRASS = 1;
@@ -14,15 +14,17 @@ export const ORE = 8;
 export const BEDROCK = 9;
 export const LEAF = 10;
 export const BARK = 11;
-/** The run's collectables and furniture: not ordinary building stock. */
+/** Goal pieces and furniture: not part of the ordinary building palette. */
 export const HEARTSTONE = 12;
 export const FORGE = 13;
 export const FLAG = 14;
 
 /**
- * One entry per kind, indexed by id. `hardness` is seconds of mining, `mass` kilograms per block,
- * `span` how many blocks of cantilever the kind can carry before the twist makes it fall, and
- * `tiles` the atlas tile names for its top, side and bottom faces.
+ * One record per id, in id order.
+ * - `hardness`: seconds to mine (Infinity = never)
+ * - `mass`: kilograms of load a block adds
+ * - `span`: how many blocks it can cantilever over air before it must fall
+ * - `tiles`: atlas slot names for its top, side and bottom faces
  */
 export const BLOCK_KINDS = [
   { id: AIR, key: 'air', name: 'Air', color: '#000000', hardness: 0, mass: 0, span: 0, solid: false, opaque: false, glow: false, tiles: null },
@@ -42,43 +44,40 @@ export const BLOCK_KINDS = [
   { id: FLAG, key: 'flag', name: 'Wayflag', color: '#f0b45a', hardness: 0.4, mass: 220, span: 2, solid: true, opaque: true, glow: true, tiles: { top: 'flag_top', side: 'flag', bottom: 'flag' } },
 ];
 
-/**
- * The kinds a player can put back down, in hotbar order. Five is the whole palette: the point of the
- * run is load, not a hundred recipes. Flags are the respawn checkpoints.
- */
+/** Hotbar order: five kinds only, because the run is about load, not recipes. Flags are checkpoints. */
 export const PLACEABLE_KINDS = [STONE, TIMBER, GIRDER, FLAG, LANTERN];
 
-/** The kind that turns mined ember ore into girders when the player stands at it. */
+/** The station that trades ember ore for girders. */
 export const FORGE_KIND = FORGE;
-/** Iron is a resource, not a block: never written into the grid. */
+/** Iron is a carried resource, never a block id. */
 export const IRON = 'iron';
 
-/** The definition of a block id (clamped to air for anything unknown). */
+/** The definition for a block id; unknown ids read as air. */
 export function blockKind(id) {
   return BLOCK_KINDS[id] ?? BLOCK_KINDS[AIR];
 }
 
-/** Whether a block id stops the player and hides the face behind it. */
+/** Does this block stop the player and hide whatever is behind it? */
 export function isSolid(id) {
   return blockKind(id).solid;
 }
 
-/** Whether a block id hides the face of its neighbour: glass and air do not. */
+/** Does this block hide a neighbour's face? Glass and air do not. */
 export function isOpaque(id) {
   return blockKind(id).opaque;
 }
 
-/** Whether a block id is a light source drawn unlit. */
+/** Is this block a light source, drawn unlit? */
 export function isGlow(id) {
   return blockKind(id).glow;
 }
 
-/** Whether a block id can be mined at all. */
+/** Can the player mine it at all? */
 export function isMineable(id) {
   return id !== AIR && Number.isFinite(blockKind(id).hardness);
 }
 
-/** Parse a '#rrggbb' colour into [r, g, b] each in 0..1. */
+/** '#rrggbb' to [r, g, b] with each channel 0..1. */
 export function colorToRgb(hex) {
   const value = Number.parseInt(hex.slice(1), 16);
   return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];

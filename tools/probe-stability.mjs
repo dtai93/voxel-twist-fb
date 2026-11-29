@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Headless probe for the twist (no browser): generate the seed-7 world, solve the load field, report
-// how long that takes and whether any natural block starts unsupported, then do the same at tremor
-// scale and finally time a scripted timber collapse frame by frame.
+// Headless probe for the twist (no browser): generate seed-7 terrain, solve the load field and time
+// it, report whether any generated block starts unsupported, do the same at tremor scale, then time
+// a scripted timber collapse frame by frame.
 //
 //   node tools/probe-stability.mjs
 //   node tools/probe-stability.mjs 7
@@ -14,11 +14,12 @@ import { generateWorld } from '../game/src/sim/worldgen.js';
 
 const seed = Number.parseInt(process.argv[2] ?? '7', 10) || 7;
 
+/** Unsupported blocks grouped by kind. */
 function census(field) {
   const counts = new Map();
   for (const index of scanUnsupported(field)) {
-    const id = field.world.data[index];
-    counts.set(blockKind(id).key, (counts.get(blockKind(id).key) ?? 0) + 1);
+    const key = blockKind(field.world.data[index]).key;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   return Object.fromEntries([...counts].sort());
 }
@@ -45,7 +46,7 @@ computeAllStability(field, { scale: 2.2 });
 console.log(`tremor load solve (x2.2): ${ms(started)} ms, unsupported: ${JSON.stringify(census(field))}`);
 computeAllStability(field, { scale: 1 });
 
-// A scripted timber span from the west lip: the far half should come down on its own.
+// A scripted span from the west lip: girders first, then timber. The timber half should come down.
 const lip = (() => {
   for (let x = info.chasm.centerX; x > info.chasm.centerX - 30; x -= 1) {
     if (world.topSolidY(x, info.spawn.z) >= 26) return { x, y: world.topSolidY(x, info.spawn.z) };
@@ -58,16 +59,16 @@ for (let i = 13; i <= 18; i += 1) world.set(lip.x + i, lip.y, z, TIMBER);
 
 const collapse = createCollapseSystem({ world, field, seed, onEvent: () => {} });
 collapse.refreshAll({ scale: 1 });
-const frames = [];
+const frameTimes = [];
 started = performance.now();
 for (let frame = 0; frame < 240; frame += 1) {
   const frameStart = performance.now();
   collapse.update(1 / 60, null);
-  frames.push(performance.now() - frameStart);
+  frameTimes.push(performance.now() - frameStart);
   if (collapse.pendingCount() === 0 && collapse.debris.length === 0) break;
 }
-const worst = frames.reduce((best, value) => Math.max(best, value), 0);
-console.log(`timber span: ${collapse.stats.collapsed} blocks fell, ${frames.length} frames, ` +
+const worst = frameTimes.reduce((best, value) => Math.max(best, value), 0);
+console.log(`timber span: ${collapse.stats.collapsed} blocks fell, ${frameTimes.length} frames, ` +
   `worst frame ${worst.toFixed(2)} ms, total ${ms(started)} ms`);
 console.log(`remaining unsupported: ${JSON.stringify(census(field))}`);
 console.log(`block at the far tip is now ${world.get(lip.x + 18, lip.y, z) === AIR ? 'gone' : 'still there'}`);

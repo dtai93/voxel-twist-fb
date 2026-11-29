@@ -1,11 +1,10 @@
-// The S3 acceptance tests: the expedition's rules on their own (inventory, run state, scoring), the
-// five finds and the beacon, the bridge span measure, and a naive bot that plays a whole run through
-// the pure modules to prove the valley can actually be won.
+// Acceptance tests for the expedition: the rules on their own (pack, run state, scoring), the five
+// finds and the beacon, the bridge measure, and a naive bot that plays a whole run through the pure
+// modules to prove the valley can be won.
 //
-// The bot does not pathfind and does not fake the rules it is testing: it mines real ore blocks out
-// of the seeded world, forges real girders, lays a real bridge through the player path (so the load
-// rule sees it), stands at each find to take it, and stands at the beacon to hand it over. Only the
-// walking between those places is skipped.
+// The bot does not pathfind and does not fake the rules: it mines real ore voxels from the seeded
+// world, forges real girders, lays a real deck through the player edit path (so the load rule sees
+// it), stands at each find, and stands at the beacon to deliver. Only walking is skipped.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -46,7 +45,7 @@ import { longestSurvivingSpan } from '../game/src/sim/span.js';
 import { createTremorSchedule } from '../game/src/sim/tremors.js';
 import { createCollapseSystem } from '../game/src/sim/collapse.js';
 
-/** Build the seeded valley the way main.js does: terrain, load field, prune, finds, re-solve. */
+/** Build the seeded valley as main.js does: terrain, solve, prune, finds, re-solve. */
 function buildValley(seed = 7) {
   const world = createWorld(seed);
   const info = generateWorld(world, seed);
@@ -60,27 +59,27 @@ function buildValley(seed = 7) {
 
 test('the pack is finite: mining pays in kind, ore only becomes girders at the forge', () => {
   const inventory = createInventory();
-  const startingGirders = inventory.count(GIRDER);
-  assert.equal(startingGirders, STARTING_STOCK[GIRDER]);
+  const startGirders = inventory.count(GIRDER);
+  assert.equal(startGirders, STARTING_STOCK[GIRDER]);
 
   inventory.harvest(STONE, { natural: true });
   assert.equal(inventory.count(STONE), STARTING_STOCK[STONE] + 1);
 
   for (let i = 0; i < 3; i += 1) inventory.harvest(ORE, { natural: true });
   assert.equal(inventory.count('iron'), 3);
-  assert.equal(inventory.count(GIRDER), startingGirders);
+  assert.equal(inventory.count(GIRDER), startGirders);
 
   const forged = inventory.forgeGirders();
   assert.deepEqual(forged, { ironUsed: 3, girders: 6 });
   assert.equal(inventory.count('iron'), 0);
-  assert.equal(inventory.count(GIRDER), startingGirders + 6);
+  assert.equal(inventory.count(GIRDER), startGirders + 6);
 
-  // A player-laid block comes back whole; mud gives nothing.
+  // The player's own block comes back whole; sod gives nothing.
   inventory.harvest(GIRDER, { natural: false });
-  assert.equal(inventory.count(GIRDER), startingGirders + 7);
+  assert.equal(inventory.count(GIRDER), startGirders + 7);
   assert.equal(inventory.harvest(1, { natural: true }), null);
 
-  // Placing spends exactly one, and stops at zero.
+  // Placing spends exactly one and stops at zero.
   const girders = inventory.count(GIRDER);
   for (let i = 0; i < girders; i += 1) assert.equal(inventory.spend(GIRDER), true);
   assert.equal(inventory.canPlace(GIRDER), false);
@@ -99,19 +98,19 @@ test('a run has three hearts, ends on the third loss, and scores its deliveries'
   assert.equal(run.endReason, 'Crushed by your own bridge');
   assert.equal(run.hearts, 0);
 
-  const winning = createRunState({ x: 0, y: 0, z: 0 });
-  tickRun(winning, 30);
+  const winner = createRunState({ x: 0, y: 0, z: 0 });
+  tickRun(winner, 30);
   for (let i = 0; i < 5; i += 1) {
-    creditHeartstone(winning);
-    creditDelivery(winning);
+    creditHeartstone(winner);
+    creditDelivery(winner);
   }
-  assert.equal(winning.status, 'won');
-  assert.equal(winning.delivered, 5);
-  assert.ok(score(winning) > 0);
-  const breakdown = scoreBreakdown(winning);
+  assert.equal(winner.status, 'won');
+  assert.equal(winner.delivered, 5);
+  assert.ok(score(winner) > 0);
+  const breakdown = scoreBreakdown(winner);
   assert.equal(breakdown.heartstones, 5);
-  assert.equal(breakdown.total, score(winning));
-  assert.match(objectiveText(winning), /five heartstones burn/i);
+  assert.equal(breakdown.total, score(winner));
+  assert.match(objectiveText(winner), /five heartstones burn/i);
 
   const saved = createRunState({ x: 0, y: 0, z: 0 });
   setCheckpoint(saved, { x: 9, y: 14, z: 2 });
@@ -128,13 +127,12 @@ test('a run has three hearts, ends on the third loss, and scores its deliveries'
 test('the valley holds exactly five finds, each a real block on real rock', () => {
   const { world, field, quest } = buildValley();
   assert.equal(quest.sites.length, 5, 'five finds, no more, no fewer');
-  const ids = new Set(quest.sites.map((site) => site.id));
-  assert.equal(ids.size, 5);
-  const kinds = new Set(quest.sites.map((site) => site.place));
-  assert.ok(kinds.has('ruined tower'));
-  assert.ok(kinds.has('cave'));
-  assert.ok(kinds.has('ledge'));
-  assert.ok(kinds.has('far plateau'));
+  assert.equal(new Set(quest.sites.map((site) => site.id)).size, 5);
+  const places = new Set(quest.sites.map((site) => site.place));
+  assert.ok(places.has('ruined tower'));
+  assert.ok(places.has('cave'));
+  assert.ok(places.has('ledge'));
+  assert.ok(places.has('far plateau'));
 
   for (const site of quest.sites) {
     assert.equal(world.get(site.x, site.y, site.z), HEARTSTONE, `${site.id} has its stone in the world`);
@@ -183,13 +181,13 @@ test('a bridge is measured in blocks hanging over air', () => {
   for (let x = 20; x < 28; x += 1) world.set(x, y, 20, GIRDER);
   const after = longestSurvivingSpan(world);
   assert.ok(after >= 8, `expected a span of at least 8, measured ${after} (was ${before})`);
-  // A block sitting on solid ground is not a span.
+
+  // A deck with solid pillars under it is still a deck (the measure is about the deck, not support).
   for (let x = 30; x < 36; x += 1) {
     for (let fill = y - 1; fill >= 34; fill -= 1) world.set(x, fill, 22, STONE);
     world.set(x, y, 22, GIRDER);
   }
-  const withPillars = longestSurvivingSpan(world);
-  assert.ok(withPillars >= 8);
+  assert.ok(longestSurvivingSpan(world) >= 8);
 });
 
 test('the tremor pressure climbs with every delivery', () => {
@@ -209,7 +207,7 @@ test('a naive bot can mine, forge, bridge the chasm, take five finds and light t
   const run = createRunState(info.spawn);
   const inventory = createInventory();
 
-  // 1. Mine ore like a player would: the block leaves the world and the pack gets iron.
+  // 1. Mine ore like a player: the voxel leaves the world and the pack gains iron.
   let oreMined = 0;
   for (let i = 0; i < world.data.length && oreMined < 12; i += 1) {
     if (world.data[i] !== ORE) continue;
@@ -217,17 +215,15 @@ test('a naive bot can mine, forge, bridge the chasm, take five finds and light t
     const z = Math.floor(i / world.width) % world.depth;
     const y = Math.floor(i / (world.width * world.depth));
     world.set(x, y, z, AIR);
-    const gained = inventory.harvest(ORE, { natural: true });
-    if (gained) oreMined += 1;
+    if (inventory.harvest(ORE, { natural: true })) oreMined += 1;
   }
   assert.equal(oreMined, 12);
 
-  // 2. Forge at the forge: twelve iron make twenty-four girders.
-  const forged = inventory.forgeGirders();
-  assert.equal(forged.girders, 24);
+  // 2. Forge: twelve iron make twenty-four girders.
+  assert.equal(inventory.forgeGirders().girders, 24);
   assert.ok(inventory.count(GIRDER) >= 13, 'enough girders for a 13-block crossing');
 
-  // 3. Lay the bridge deck between the two lips, through the player path, then solve the load.
+  // 3. Lay the deck between the two lips through the player path, then solve.
   const bridgeZ = 48;
   let leftLip = null;
   let rightLip = null;
@@ -248,22 +244,21 @@ test('a naive bot can mine, forge, bridge the chasm, take five finds and light t
   computeAllStability(field, { scale: 1 });
   assert.equal(scanUnsupported(field).length, 0, 'the bridge holds in calm air');
 
-  // 4. It must also survive the strongest tremor a finished run can throw at it.
+  // 4. It must also survive the strongest tremor a finished run can throw.
   computeAllStability(field, { scale: 2.2 + 5 * 0.08 });
   assert.equal(scanUnsupported(field).length, 0, 'the finished bridge survives a late tremor');
   const span = longestSurvivingSpan(world);
   assert.ok(span >= 13, `span measured ${span}`);
   noteSpan(run, span);
 
-  // 5. Walk to each find, take it, and carry it home to the beacon.
+  // 5. Visit each find, take it, carry it home, deliver.
   const collapse = createCollapseSystem({ world, field, seed: 7 });
   for (const site of quest.sites) {
     const stand = { x: site.x + 0.5, y: site.y, z: site.z + 0.5 };
-    const taken = collectHeartstone(world, quest.sites, stand);
-    assert.ok(taken, `bot reached ${site.label}`);
+    assert.ok(collectHeartstone(world, quest.sites, stand), `bot reached ${site.label}`);
     creditHeartstone(run);
     tickRun(run, 22);
-    // A collapse pass here proves the find's removal did not take the tower down with it.
+    // A collapse pass here proves removing the find did not take its tower down with it.
     collapse.notifyEdit(site.x, site.y, site.z);
     for (let step = 0; step < 8; step += 1) collapse.update(1 / 60, null);
   }
@@ -283,7 +278,7 @@ test('a naive bot can mine, forge, bridge the chasm, take five finds and light t
   tickRun(run, 5);
   assert.equal(score(run), breakdown.total, 'the clock stops at the win');
 
-  // The bridge keeps the player's blocks recoverable: a run is finite, not a sandbox stockpile.
+  // The deck stays recoverable: a run is finite, not a sandbox stockpile.
   const beforePick = inventory.count(GIRDER);
   inventory.harvest(GIRDER, { natural: false });
   assert.equal(inventory.count(GIRDER), beforePick + 1);

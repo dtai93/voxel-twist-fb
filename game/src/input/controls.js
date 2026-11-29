@@ -1,16 +1,19 @@
 // Player input: pointer lock on the canvas, mouse look accumulated as deltas the simulation applies
-// to the player's yaw and pitch, WASD/sprint/jump held state, left and right mouse for mine and
-// place, digits 1-6 and the wheel for the hotbar, R to return to spawn. No three.js and no world
-// access: the game loop pulls input each frame and hands it to the simulation.
+// to yaw and pitch, WASD/sprint/jump held state, left and right mouse for mine and place, digits and
+// the wheel for the hotbar, T and Q for the lens, E to interact, R to restart. No three.js and no
+// world access: the loop pulls input and hands it to the simulation.
 
 const MOUSE_SENSITIVITY = 0.0023;
 const LOOK_LIMIT = Math.PI / 2 - 0.02;
 
-const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+const MOVE_KEYS = new Set([
+  'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'Space',
+  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+]);
 
 /**
- * Wire DOM listeners once and expose a small state object the loop reads. `onSlot` is called when a
- * hotbar index is chosen with a digit or the wheel.
+ * Wire the DOM listeners once and return the state object the loop reads. `onSlot` fires when a
+ * hotbar index is chosen with a digit, `onSlotStep` for the wheel, `onToggleLens` for T.
  */
 export function createControls(canvas, {
   onSlot = () => {},
@@ -91,16 +94,18 @@ export function createControls(canvas, {
     event.preventDefault();
   }
 
+  function releaseAll() {
+    held.clear();
+    mouse.mine = false;
+    mouse.place = false;
+  }
+
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('mousemove', onMouseMove);
   window.addEventListener('mousedown', onMouseDown);
   window.addEventListener('mouseup', onMouseUp);
-  window.addEventListener('blur', () => {
-    held.clear();
-    mouse.mine = false;
-    mouse.place = false;
-  });
+  window.addEventListener('blur', releaseAll);
   document.addEventListener('pointerlockchange', onPointerLockChange);
   canvas.addEventListener('wheel', onWheel, { passive: false });
   canvas.addEventListener('contextmenu', onContextMenu);
@@ -127,7 +132,7 @@ export function createControls(canvas, {
     }
   }
 
-  /** Whether a pointer-lock request was refused this session (browser policy, not a crash). */
+  /** Was pointer lock refused this session (browser policy, not a crash)? */
   function wasLockRefused() {
     return lockFailed;
   }
@@ -138,17 +143,15 @@ export function createControls(canvas, {
 
   /** Walking and jumping state for one simulation step. */
   function readMovement() {
-    const forward = (isDown('KeyW', 'ArrowUp') ? 1 : 0) - (isDown('KeyS', 'ArrowDown') ? 1 : 0);
-    const strafe = (isDown('KeyD', 'ArrowRight') ? 1 : 0) - (isDown('KeyA', 'ArrowLeft') ? 1 : 0);
     return {
-      forward,
-      strafe,
+      forward: (isDown('KeyW', 'ArrowUp') ? 1 : 0) - (isDown('KeyS', 'ArrowDown') ? 1 : 0),
+      strafe: (isDown('KeyD', 'ArrowRight') ? 1 : 0) - (isDown('KeyA', 'ArrowLeft') ? 1 : 0),
       jump: isDown('Space'),
       sprint: isDown('ShiftLeft', 'ShiftRight'),
     };
   }
 
-  /** Holding Q peeks at the load lens without leaving it on. */
+  /** Holding Q peeks at the lens without pinning it. */
   function isPeeking() {
     return held.has('KeyQ');
   }
@@ -161,11 +164,12 @@ export function createControls(canvas, {
     return delta;
   }
 
-  /** Apply a look delta to a yaw/pitch pair, clamped so the view never flips over. */
+  /** Apply a look delta to a yaw/pitch pair, clamped so the view never flips. */
   function applyLook(yaw, pitch, delta) {
-    const nextYaw = yaw - delta.x * MOUSE_SENSITIVITY;
-    const nextPitch = Math.max(-LOOK_LIMIT, Math.min(LOOK_LIMIT, pitch - delta.y * MOUSE_SENSITIVITY));
-    return { yaw: nextYaw, pitch: nextPitch };
+    return {
+      yaw: yaw - delta.x * MOUSE_SENSITIVITY,
+      pitch: Math.max(-LOOK_LIMIT, Math.min(LOOK_LIMIT, pitch - delta.y * MOUSE_SENSITIVITY)),
+    };
   }
 
   function takeSlot() {
@@ -198,6 +202,7 @@ export function createControls(canvas, {
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('mouseup', onMouseUp);
+      window.removeEventListener('blur', releaseAll);
       document.removeEventListener('pointerlockchange', onPointerLockChange);
       canvas.removeEventListener('wheel', onWheel);
       canvas.removeEventListener('contextmenu', onContextMenu);

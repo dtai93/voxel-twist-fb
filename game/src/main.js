@@ -1,10 +1,10 @@
 // LOADSTONE's boot and its one loop. It builds a seeded valley, solves the load field, puts down the
-// five heartstone finds, the forge and the beacon, and then runs a single expedition: three hearts,
-// finite blocks, a compass to the next find, and a beacon that only stays lit if the player can carry
+// five heartstone finds, the forge and the beacon, then runs a single expedition: three hearts,
+// finite blocks, a compass to the next find, and a beacon that only lights if the player can carry
 // five stones across a chasm that will not hold up a careless bridge.
 //
 // Screens: title (a slow fly-over of the real world), playing, paused (Esc), game over and victory.
-// R rebuilds the expedition from the same valley on any screen. ?shot=... stages a deterministic
+// R rebuilds the expedition in the same valley from any screen. ?shot=... stages a deterministic
 // scene for tools/shoot.mjs, which captures it once window.__shotReady is set.
 
 import * as THREE from 'three';
@@ -79,8 +79,8 @@ const world = createWorld(seed);
 let info = generateWorld(world, seed);
 const player = createPlayer(info.spawn, -Math.PI / 2, -0.06);
 
-// The twist: solve the load field, drop the handful of stones the caves cut loose, and only then put
-// the finds down, so the world starts honest before anything is meshed.
+// The twist before the first frame: solve the load field, drop the stones the caves cut loose, and
+// only then place the finds, so the world starts honest before anything is meshed.
 const field = createStabilityField(world);
 computeAllStability(field);
 pruneUnsupported(world, field);
@@ -194,7 +194,7 @@ function selectSlot(index) {
   hud.setSlot(slot);
 }
 
-/** The lens is on while it is pinned with T, or peeked at with Q held. */
+/** The lens is on while pinned with T, or peeked at with Q held. */
 function syncLens(peeking) {
   const active = lensPinned || peeking;
   if (active !== lens.isEnabled()) {
@@ -231,7 +231,7 @@ function placePlayerAt(point, yaw = player.yaw, pitch = player.pitch) {
   accumulator = 0;
 }
 
-/** Start (or resume) the expedition that is already loaded. */
+/** Start (or resume) the expedition already loaded. */
 function startRun() {
   setPhase('playing');
   hud.setObjective(objectiveText(run));
@@ -241,7 +241,7 @@ function startRun() {
   if (!controls.isLocked()) screens.setLockNote(null);
 }
 
-/** R: rebuild the expedition from the same valley. Fresh blocks, finds, hearts, clock and tremors. */
+/** R: rebuild the expedition in the same valley. Fresh blocks, finds, hearts, clock and tremors. */
 function restartRun() {
   runCount += 1;
   world.data.fill(AIR);
@@ -295,8 +295,8 @@ function handleCollapseEvent(event) {
 }
 
 /**
- * Lose one heart, flash the HUD and either put the player back on their last checkpoint or end the
- * run. Called from debris hits and from falling into the chasm.
+ * Lose one heart, flash the HUD, then put the player back on the last checkpoint or end the run.
+ * Called from debris hits and from falling into the chasm.
  */
 function takeDamage(reason, at = null) {
   if (phase !== 'playing' || run.status !== 'running') return;
@@ -424,8 +424,7 @@ function updateCompass() {
 /** Mine the block under the crosshair while the button is held; place on the face clicked. */
 function updateInteraction(dt) {
   const eye = eyePosition(player);
-  const direction = lookDirection(player.yaw, player.pitch);
-  const hit = raycastVoxel(world, eye, direction, MINE_REACH);
+  const hit = raycastVoxel(world, eye, lookDirection(player.yaw, player.pitch), MINE_REACH);
 
   if (hit) {
     highlight.visible = true;
@@ -579,9 +578,7 @@ function frame(now) {
   const dt = Math.min((now - lastFrameTime) / 1000, MAX_FRAME_TIME);
   lastFrameTime = now;
 
-  if (controls.takeRestart()) {
-    restartRun();
-  }
+  if (controls.takeRestart()) restartRun();
 
   if (phase === 'playing') {
     accumulator = Math.min(accumulator + dt, 0.25);

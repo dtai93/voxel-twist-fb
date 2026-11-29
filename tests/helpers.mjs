@@ -1,13 +1,13 @@
-// Helpers shared by the LOADSTONE Node tests: a bare test world (a bedrock floor, nothing else),
-// block placement through the player path (so blocks are not "natural"), a full stability solve, and
-// a loop that runs collapses until the air is empty. Pure simulation modules only, like the game's
-// own sim/ folder.
+// Shared test scaffolding for LOADSTONE's headless tests: a bare world (bedrock floor, open air),
+// building through the player edit path so blocks are not "natural", a full load solve, and a loop
+// that runs the collapse system until the air is quiet. Only pure sim modules, exactly like the
+// game's own src/sim/ folder.
 
 import { AIR, BEDROCK } from '../game/src/sim/blocks.js';
 import { createWorld } from '../game/src/sim/world.js';
 import { computeAllStability, createStabilityField, scanUnsupported } from '../game/src/sim/stability.js';
 
-/** A flat world with a bedrock floor at y = 0 and open air above it. */
+/** Flat world: bedrock across y = 0, air everywhere else. */
 export function createTestWorld(seed = 1) {
   const world = createWorld(seed);
   world.data.fill(AIR);
@@ -18,31 +18,31 @@ export function createTestWorld(seed = 1) {
   return world;
 }
 
-/** Put blocks down the way the player does: player-laid rules, not natural rock. */
+/** Lay one block the way the player does, so it follows laid-block rules. */
 export function place(world, id, x, y, z) {
   world.set(x, y, z, id);
 }
 
-/** Fill an inclusive box down the player path. */
+/** Fill an inclusive box on one z plane through the player path. */
 export function fillBox(world, id, x0, x1, y0, y1, z) {
   for (let y = y0; y <= y1; y += 1) {
     for (let x = x0; x <= x1; x += 1) world.set(x, y, z, id);
   }
 }
 
-/** Solve the whole load field for a world and return it. */
+/** Solve the whole load field and return it. */
 export function solve(world) {
   const field = createStabilityField(world);
   computeAllStability(field);
   return field;
 }
 
-/** Every solid block currently below the unsupported threshold: should be empty after settling. */
+/** How many solid cells are currently unsupported: should be 0 once a scene has settled. */
 export function unsupportedCount(field) {
   return scanUnsupported(field).length;
 }
 
-/** Run collapse steps until nothing is queued and no debris is in the air. Returns frames used. */
+/** Step the collapse system until nothing is pending and no debris flies. Returns frames used. */
 export function settle(collapse, { frames = 400, dt = 1 / 60, player = null } = {}) {
   for (let frame = 0; frame < frames; frame += 1) {
     collapse.update(dt, player);

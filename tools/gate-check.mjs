@@ -1,22 +1,23 @@
 #!/usr/bin/env node
-// The judge's static gates, checked locally before every hand-in. This is a development tool, never
-// shipped: it walks game/ and reports any problem that would make the entry invalid.
+// The judge's static gates, checked locally before every hand-in. Development only, never shipped:
+// it walks game/ and reports anything that would invalidate the entry.
 //
 //   node tools/gate-check.mjs
 //
-// Checks: no symlinks; at most 900 files; no http(s):// or protocol-relative URLs in any text file;
-// every import resolves inside game/ (bare specifiers through the single import map); at most one
-// import map; the entry page and its module both exist.
-import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
+// Checks: no symlinks; file cap; no http(s):// or protocol-relative URL in our text files; every
+// import resolves inside game/ (bare names through the one import map); at most one import map; the
+// entry page and its module exist; no network API in our code.
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const GAME = join(ROOT, 'game');
-const TEXT = new Set(['.html', '.js', '.mjs', '.css', '.json', '.txt', '.svg']);
+const TEXT_EXTENSIONS = new Set(['.html', '.js', '.mjs', '.css', '.json', '.txt', '.svg']);
 const problems = [];
+const vendorNotes = [];
 
-/** Every file and directory under game/, without following symlinks. */
+/** Every file and symlink under game/, never following links. */
 function walk(dir, files = [], links = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
@@ -32,34 +33,34 @@ for (const link of links) problems.push(`symlink: ${relative(ROOT, link)}`);
 if (files.length > 900) problems.push(`too many files: game/ has ${files.length}, the cap is 900`);
 if (!existsSync(join(GAME, 'index.html'))) problems.push('game/index.html is missing');
 
-// URLs: a real network reference, or a protocol-relative one after a quote/parenthesis.
+// Network smell: absolute URLs, protocol-relative URLs, url() in CSS, and fetch/XHR/WebSocket calls.
 const ABSOLUTE_URL = /https?:\/\//i;
 const PROTOCOL_RELATIVE = /["'(]\s*\/\/[a-z0-9]/i;
 const URL_IN_CSS = /\burl\(\s*["']?\s*(?:https?:)?\/\//i;
 const NETWORK_API = /\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|\bsendBeacon\b/;
-const vendorNotes = [];
+
 for (const path of files) {
-  if (!TEXT.has(extname(path).toLowerCase())) continue;
-  const text = readFileSync(path, 'utf8');
+  if (!TEXT_EXTENSIONS.has(extname(path).toLowerCase())) continue;
   const name = relative(ROOT, path);
   const vendored = name.split(sep).includes('vendor');
-  const lines = text.split(/\r?\n/);
-  lines.forEach((line, index) => {
-    if (!ABSOLUTE_URL.test(line) && !PROTOCOL_RELATIVE.test(line) && !URL_IN_CSS.test(line)) return;
-    // Vendored three.js carries the XHTML namespace constant and one deprecation link. Neither is
-    // fetched, and the namespace cannot be rewritten; report them without failing the gate.
+  const text = readFileSync(path, 'utf8');
+  text.split(/\r?\n/).forEach((line, index) => {
+    const suspect = ABSOLUTE_URL.test(line) || PROTOCOL_RELATIVE.test(line) || URL_IN_CSS.test(line);
+    if (!suspect) return;
+    // Vendored three.js carries the XHTML namespace string and a deprecation-warning link. Neither
+    // is fetched, and the namespace cannot be edited without rewriting the library: note, not fail.
     if (vendored) vendorNotes.push(`${name}:${index + 1}`);
     else problems.push(`URL in ${name}:${index + 1}: ${line.trim().slice(0, 120)}`);
   });
   if (!vendored && NETWORK_API.test(text)) problems.push(`network API in ${name}`);
 }
 if (vendorNotes.length > 0) {
-  console.log(`note: ${vendorNotes.length} non-fetching URL string(s) in vendored three.js (XHTML namespace / warning link)`);
+  console.log(`note: ${vendorNotes.length} non-fetching URL string(s) in vendored three.js (namespace / warning link)`);
 }
 
-// The single import map, and the module paths inside it.
-const index = readFileSync(join(GAME, 'index.html'), 'utf8');
-const importMaps = [...index.matchAll(/<script\b[^>]*type=["']importmap["'][^>]*>([\s\S]*?)<\/script>/gi)];
+// Exactly one import map, and every mapping relative and present.
+const indexHtml = readFileSync(join(GAME, 'index.html'), 'utf8');
+const importMaps = [...indexHtml.matchAll(/<script\b[^>]*type=["']importmap["'][^>]*>([\s\S]*?)<\/script>/gi)];
 if (importMaps.length !== 1) problems.push(`expected exactly one import map, found ${importMaps.length}`);
 const mapped = new Map();
 for (const [, body] of importMaps) {
@@ -73,14 +74,14 @@ for (const [, body] of importMaps) {
   for (const [specifier, target] of Object.entries(parsed.imports ?? {})) {
     mapped.set(specifier, target);
     if (!target.startsWith('./') && !target.startsWith('../')) {
-      problems.push(`import map entry ${specifier} is not a relative path: ${target}`);
+      problems.push(`import map entry ${specifier} is not relative: ${target}`);
     } else if (!existsSync(resolve(GAME, target))) {
       problems.push(`import map entry ${specifier} points at a missing file: ${target}`);
     }
   }
 }
 
-/** A path must stay inside game/ and exist. */
+/** A relative import must stay inside game/ and exist. */
 function checkRelative(fromFile, specifier) {
   const target = resolve(dirname(fromFile), specifier);
   if (target !== GAME && !target.startsWith(GAME + sep)) {
@@ -93,18 +94,16 @@ function checkRelative(fromFile, specifier) {
 for (const path of files) {
   if (extname(path) !== '.js') continue;
   const text = readFileSync(path, 'utf8');
-  for (const match of text.matchAll(/\bimport\s+(?:[^'"]*?\bfrom\s+)?["']([^"']+)["']/g)) {
+  const imports = text.matchAll(/\bimport\s+(?:[^'"]*?\bfrom\s+)?["']([^"']+)["']/g);
+  for (const match of imports) {
     const specifier = match[1];
-    if (specifier.startsWith('./') || specifier.startsWith('../')) {
-      checkRelative(path, specifier);
-    } else if (!mapped.has(specifier)) {
-      problems.push(`${relative(ROOT, path)} imports an unmapped bare specifier: ${specifier}`);
-    }
+    if (specifier.startsWith('./') || specifier.startsWith('../')) checkRelative(path, specifier);
+    else if (!mapped.has(specifier)) problems.push(`${relative(ROOT, path)} imports an unmapped bare specifier: ${specifier}`);
   }
 }
 
-// The entry page's own script references.
-for (const match of index.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)) {
+// Script tags on the entry page.
+for (const match of indexHtml.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)) {
   const src = match[1];
   if (src.startsWith('./') || src.startsWith('../')) checkRelative(join(GAME, 'index.html'), src);
   else problems.push(`index.html script src is not relative: ${src}`);

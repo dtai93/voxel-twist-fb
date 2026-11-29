@@ -1,7 +1,8 @@
-// A small seeded pseudo-random number generator. Pure JavaScript, no globals and no clock: the
-// same seed always yields the same stream, so worlds and staged screenshots are reproducible.
+// Reusable seeded randomness for LOADSTONE. Everything that needs "a random number" goes through
+// here so a seed reproduces the same valley, the same ore seams and the same staged screenshots.
+// No clock, no Math.random, no globals.
 
-/** Mix any integer (or a string) into a well spread 32-bit seed. */
+/** Fold any integer or string into a well-spread unsigned 32-bit seed. */
 export function hashSeed(seed) {
   let n = 2166136261;
   const text = String(seed);
@@ -16,8 +17,8 @@ export function hashSeed(seed) {
 }
 
 /**
- * Create a generator: `next()` in [0, 1), plus the small helpers generation code keeps needing.
- * The core is a mulberry32 step with its state kept private.
+ * Build a generator around a mulberry32 core. The state stays private: callers only get draws.
+ * Returns `next` (float in [0,1)) plus the convenience draws the world code keeps wanting.
  */
 export function createRng(seed) {
   let state = hashSeed(seed);
@@ -30,7 +31,7 @@ export function createRng(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
 
-  /** Integer in [0, max). */
+  /** Whole number in [0, max). */
   function int(max) {
     return Math.floor(next() * max);
   }
@@ -40,7 +41,7 @@ export function createRng(seed) {
     return min + next() * (max - min);
   }
 
-  /** Integer in [min, max], both ends included. */
+  /** Whole number in [min, max], both ends included. */
   function between(min, max) {
     return min + int(max - min + 1);
   }
@@ -50,12 +51,12 @@ export function createRng(seed) {
     return next() < p;
   }
 
-  /** One element of a non-empty array. */
+  /** A uniformly picked element of a non-empty array. */
   function pick(items) {
     return items[int(items.length)];
   }
 
-  /** A separate generator, so one feature's draws cannot shift another's. */
+  /** A child generator keyed by label, so adding a feature cannot shift older features' draws. */
   function fork(label) {
     return createRng(`${seed}:${label}`);
   }

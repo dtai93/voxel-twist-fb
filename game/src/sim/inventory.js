@@ -1,6 +1,6 @@
-// What the player is carrying. Blocks are finite: every placement spends one, every mine returns one,
-// and girder stock only comes out of the forge. Iron is a raw resource and never a block id, so it
-// lives under the string key 'iron'. Pure data and arithmetic: no DOM, no three.js.
+// The pack. Blocks are finite: a placement spends one, a mine returns one, and girders only come
+// out of the forge. Iron is a carried resource and never a block id, so it lives under the string
+// key 'iron'. Pure arithmetic and data: no DOM, no three.js.
 
 import {
   BARK,
@@ -18,7 +18,7 @@ import {
   blockKind,
 } from './blocks.js';
 
-/** The stock a run starts with: enough to learn the rules, not enough to bridge the chasm. */
+/** Opening stock: enough to learn the rules, not enough to bridge the chasm. */
 export const STARTING_STOCK = {
   [STONE]: 18,
   [TIMBER]: 8,
@@ -28,11 +28,11 @@ export const STARTING_STOCK = {
   [IRON]: 0,
 };
 
-/** One ember ore gives one iron; the forge turns one iron into two girders. */
+/** One ember ore is one iron; the forge turns one iron into two girders. */
 export const IRON_PER_ORE = 1;
 export const GIRDERS_PER_IRON = 2;
 
-/** Natural blocks a mine can put in the pack, and how many. Player-laid blocks give themselves back. */
+/** What a mine pulls out of natural blocks. Player-laid blocks are recovered whole. */
 const NATURAL_YIELDS = {
   [STONE]: { kind: STONE, count: 1 },
   [ORE]: { kind: IRON, count: IRON_PER_ORE },
@@ -41,10 +41,10 @@ const NATURAL_YIELDS = {
   [LANTERN]: { kind: LANTERN, count: 1 },
 };
 
-/** Kinds that are building stock: mined back whole when the player takes their own block down. */
+/** Building stock: comes back whole when the player mines their own block. */
 const RECOVERABLE = new Set([STONE, TIMBER, GIRDER, FLAG, LANTERN, GLASS, FORGE, HEARTSTONE]);
 
-/** A fresh pack from a stock table. Counts are clamped to whole numbers of zero or more. */
+/** A fresh pack. Counts are whole numbers, never negative. */
 export function createInventory(stock = STARTING_STOCK) {
   const counts = {};
   for (const id of PLACEABLE_KINDS) counts[id] = 0;
@@ -63,12 +63,11 @@ export function createInventory(stock = STARTING_STOCK) {
     return counts[kind];
   }
 
-  /** Whether one block of this kind can be placed right now. */
   function canPlace(id) {
     return count(id) > 0;
   }
 
-  /** Spend one placeable block. Returns false (and spends nothing) when the pack is empty. */
+  /** Spend one block of a kind; false (and nothing spent) when the stack is empty. */
   function spend(id) {
     if (!canPlace(id)) return false;
     counts[id] -= 1;
@@ -76,21 +75,17 @@ export function createInventory(stock = STARTING_STOCK) {
   }
 
   /**
-   * What mining a block leaves in the pack. Natural ember ore gives iron; natural stone and timber
-   * give their own kind; the player's own blocks come back whole; mud and leaves give nothing.
+   * What a mined block leaves behind: ore gives iron, natural stone and timber give themselves,
+   * the player's own blocks come back whole, mud and leaves give nothing.
    */
   function mineYield(id, { natural = true } = {}) {
     if (id === 0 || id === undefined) return null;
-    if (!natural) {
-      if (RECOVERABLE.has(id)) return { kind: id, count: 1 };
-      return null;
-    }
+    if (!natural) return RECOVERABLE.has(id) ? { kind: id, count: 1 } : null;
     const naturalYield = NATURAL_YIELDS[id];
-    if (!naturalYield) return null;
-    return { ...naturalYield };
+    return naturalYield ? { ...naturalYield } : null;
   }
 
-  /** Mine a block straight into the pack and report what arrived (null when it yields nothing). */
+  /** Mine straight into the pack; returns what arrived, or null. */
   function harvest(id, options) {
     const yieldInfo = mineYield(id, options);
     if (yieldInfo) add(yieldInfo.kind, yieldInfo.count);
@@ -98,8 +93,8 @@ export function createInventory(stock = STARTING_STOCK) {
   }
 
   /**
-   * The forge: spend every iron on hand for girders. Returns what the visit produced, so the HUD can
-   * say "smelted 3 iron into 6 girders" and the game can stay a single keypress.
+   * The forge: burn every iron on hand for girders in one visit. Returns what this visit made, so
+   * the HUD can say "smelted 3 iron into 6 girders".
    */
   function forgeGirders() {
     const ironUsed = count(IRON);
@@ -110,7 +105,7 @@ export function createInventory(stock = STARTING_STOCK) {
     return { ironUsed, girders };
   }
 
-  /** The hotbar rows: id, name, count, selected, placeable. */
+  /** Hotbar rows: id, name, count and whether it can be placed. */
   function rows() {
     return PLACEABLE_KINDS.map((id) => ({
       id,
@@ -120,7 +115,7 @@ export function createInventory(stock = STARTING_STOCK) {
     }));
   }
 
-  /** A compact log line for the HUD and tests. */
+  /** Compact one-line log for the HUD and tests. */
   function summary() {
     return rows().map((row) => `${row.name} ${row.count}`).join(' · ');
   }
@@ -128,7 +123,7 @@ export function createInventory(stock = STARTING_STOCK) {
   return { counts, count, add, canPlace, spend, mineYield, harvest, forgeGirders, rows, summary };
 }
 
-/** Whether a block id is building stock the HUD should show. */
+/** Is this id part of the building palette the HUD shows? */
 export function isStockKind(id) {
   return PLACEABLE_KINDS.includes(id);
 }

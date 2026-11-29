@@ -1,6 +1,6 @@
-// Shared plumbing for the development tools: find and launch desktop Chrome headless with the
-// SwiftShader flags, find its page target, and speak the Chrome DevTools Protocol over Node's global
-// WebSocket. Standard library only; used by tools/shoot.mjs and tools/smoke.mjs.
+// Shared plumbing for the development tools: locate and launch headless desktop Chrome with software
+// WebGL, find its page target, and speak the DevTools Protocol over Node's global WebSocket.
+// Standard library only. Used by tools/shoot.mjs and tools/smoke.mjs.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -23,7 +23,7 @@ export function sleep(ms) {
   return new Promise((done) => setTimeout(done, ms));
 }
 
-/** The Chrome binary to drive: CHROME_PATH wins, then the usual install paths. */
+/** The Chrome binary to drive: CHROME_PATH first, then the usual install locations. */
 export function findChrome() {
   for (const candidate of CHROME_CANDIDATES) {
     if (existsSync(candidate)) return candidate;
@@ -31,7 +31,7 @@ export function findChrome() {
   throw new Error(`Chrome not found. Set CHROME_PATH to chrome.exe (tried: ${CHROME_CANDIDATES.join(', ')})`);
 }
 
-/** A free TCP port, asked of the OS. */
+/** Ask the OS for a free TCP port. */
 export function freePort() {
   return new Promise((done, fail) => {
     const probe = createServer();
@@ -44,7 +44,7 @@ export function freePort() {
   });
 }
 
-/** Launch headless Chrome with software WebGL and a throwaway profile. */
+/** Launch headless Chrome with SwiftShader and a throwaway profile. */
 export async function launchChrome(chromePath, { width = 1280, height = 800 } = {}) {
   const debugPort = await freePort();
   const profile = mkdtempSync(join(tmpdir(), 'loadstone-chrome-'));
@@ -105,7 +105,7 @@ export async function findPageTarget(debugPort) {
   throw new Error('Chrome opened no page target');
 }
 
-/** One CDP page session over a WebSocket, with request/response ids and event handlers. */
+/** One CDP page session: promise-based requests plus event handlers. */
 export class DevToolsPage {
   constructor(socket) {
     this.socket = socket;

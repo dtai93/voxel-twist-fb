@@ -1,16 +1,15 @@
 #!/usr/bin/env node
-// The screenshot harness (Node 22, standard library only): start game/ on a local port if it is not
-// already up, launch desktop Chrome headless with SwiftShader, drive the page over the Chrome
-// DevTools Protocol using Node's global WebSocket, wait for the game to set window.__shotReady, and
-// capture a 1280x800 JPEG. Quality steps down until the file fits the entry's 240 KB cap.
+// The screenshot harness (Node 22, standard library only): serve game/ locally if it is not already
+// up, launch headless Chrome with SwiftShader, drive the page over the DevTools Protocol, wait for
+// window.__shotReady, and capture exactly 1280x800. JPEG quality steps down until the file fits the
+// entry's 240 KB cap.
 //
 //   node tools/shoot.mjs                              capture title, lens, collapse and victory
 //   node tools/shoot.mjs lens                         capture just one scene
-//   node tools/shoot.mjs title play victory --seed 7  choose the seed and scene list
+//   node tools/shoot.mjs title lens victory --seed 7  choose seed and scene list
 //
-// Files are numbered in the order given (1-title.jpg, 2-play.jpg, ...) so the first is the cover.
-//
-// The Chrome binary is found at the usual Windows path, with CHROME_PATH to override it.
+// Files are numbered per scene (1-title.jpg, 2-lens.jpg, ...) so the first stays the cover even when
+// a single scene is re-shot. CHROME_PATH overrides the Chrome binary.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -23,7 +22,7 @@ const MAX_BYTES = 240 * 1024;
 const WIDTH = 1280;
 const HEIGHT = 800;
 const QUALITY_LADDER = [90, 84, 78, 72, 66, 60, 54, 48, 42];
-/** Fixed cover-first names, so a single scene can be re-shot without renumbering the entry. */
+/** Stable cover-first numbering. */
 const SCREEN_NUMBERS = { title: 1, lens: 2, collapse: 3, victory: 4 };
 
 function parseArgs(argv) {
@@ -49,7 +48,7 @@ async function urlIsUp(url) {
   }
 }
 
-/** Start serve.ts unless something already answers on the base URL. */
+/** Start serve.ts unless something already answers at the base URL. */
 async function ensureServer(baseUrl) {
   if (await urlIsUp(baseUrl)) return { child: null };
   const port = Number.parseInt(new URL(baseUrl).port || '8080', 10);
@@ -66,7 +65,7 @@ async function ensureServer(baseUrl) {
   throw new Error(`serve.ts did not answer on ${baseUrl}`);
 }
 
-/** Read the pixel size of a JPEG from its start-of-frame marker. */
+/** Read a JPEG's pixel size from its start-of-frame marker. */
 function jpegSize(buffer) {
   if (buffer[0] !== 0xff || buffer[1] !== 0xd8) throw new Error('capture is not a JPEG');
   let offset = 2;
@@ -154,7 +153,9 @@ async function main() {
       process.stderr.write(`[page error] ${detail.text}: ${detail.exception?.description ?? ''}\n`);
     });
     page.on('Runtime.consoleAPICalled', (params) => {
-      if (params.type === 'error') process.stderr.write(`[console] ${params.args.map((arg) => arg.value ?? arg.description ?? '').join(' ')}\n`);
+      if (params.type === 'error') {
+        process.stderr.write(`[console] ${params.args.map((arg) => arg.value ?? arg.description ?? '').join(' ')}\n`);
+      }
     });
     await page.send('Page.enable');
     await page.send('Runtime.enable');

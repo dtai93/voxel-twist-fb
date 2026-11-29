@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// An in-browser smoke test (Node 22, standard library only): load the real game page in headless
-// Chrome, wait for the valley, then drive it through the same paths a player does — the title click,
+// In-browser smoke test (Node 22, standard library only): load the real game in headless Chrome,
+// wait for the valley, then drive it through the same paths a player does — the title click,
 // keyboard events for walking and interacting, the controls' mouse state for mine and place, digit
-// keys for the hotbar, the real quest and run modules for hearts and deliveries. Checks the S3 loop:
-// five finds, the forge, finite stock, the beacon, losing hearts, and R restarting a fresh run.
-// Run `node tools/smoke.mjs`.
+// keys for the hotbar, and the real quest/run modules for hearts and deliveries. Covers the loop:
+// five finds, the forge, finite stock, the beacon, losing hearts, R restarting a fresh run, and a
+// frame-time sample. Run `node tools/smoke.mjs`.
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,7 +40,7 @@ async function ensureServer() {
   throw new Error('serve.ts did not start');
 }
 
-/** Wait until the page has booted the world (or give up). */
+/** Wait until the page has booted the world. */
 async function waitForWorld(page) {
   for (let attempt = 0; attempt < 300; attempt += 1) {
     const ready = await page.evaluate('Boolean(window.__loadstone && window.__loadstone.world)').catch(() => false);
@@ -107,12 +107,12 @@ async function main() {
       });
     })()`));
     check('five finds are in the world, as real heartstone blocks', finds.sites === 5 && finds.blocks === 5);
-    check('the finds are spread across caves, a ledge, a ruin and the far plateau', finds.kinds.length >= 4, finds.kinds.join(', '));
+    check('the finds span caves, a ledge, a ruin and the far plateau', finds.kinds.length >= 4, finds.kinds.join(', '));
     check('the forge and the finite hotbar exist', Boolean(finds.forge) && finds.held.length === 5 && finds.held.every((row) => row.count >= 0));
     check('an objective is already on screen', /heartstone|beacon/i.test(finds.objective), finds.objective);
 
     // Enter play through the real title card. Pointer lock may be refused headlessly; the game then
-    // pauses, so drive the pause card to resume exactly like a player would.
+    // pauses, so drive the pause card to resume, exactly like a player would.
     await page.evaluate('document.querySelector(".title-play").click(), true');
     await sleep(700);
     let phase = await page.evaluate('window.__loadstone.phase');
@@ -132,7 +132,7 @@ async function main() {
     const walked = Math.hypot(after.x - before.x, after.z - before.z);
     check('W walks the player', walked > 0.4, `moved ${walked.toFixed(2)} blocks`);
 
-    // Mining: stand on the spawn column, look straight down, hold mine. Mining pays into the pack.
+    // Mining: stand on the spawn column, look straight down, hold mine. The pack pays out.
     const groundY = await page.evaluate('window.__loadstone.world.topSolidY(Math.floor(window.__loadstone.info.spawn.x), Math.floor(window.__loadstone.info.spawn.z))');
     const stockBefore = await page.evaluate('window.__loadstone.inventory.count(3)');
     await page.evaluate(`(() => {
@@ -163,7 +163,7 @@ async function main() {
     check('edits rebuild only chunk meshes', mined.rebuilds > 144, `${mined.rebuilds} chunk rebuilds, ${mined.meshes} chunks meshed`);
     check('the mined block is accounted for', typeof mined.stone === 'number' && stockBefore === 18, `${stockBefore} stone before`);
 
-    // Placing spends stock: pick stone, stand up, look ahead, place once.
+    // Placing spends stock: pick stone, stand, look ahead, place once.
     await press(page, 'Digit1');
     await sleep(200);
     check('digit 1 selects the first hotbar block', (await page.evaluate('window.__loadstone.player.selectedSlot')) === 0);
@@ -187,7 +187,11 @@ async function main() {
       stone: window.__loadstone.inventory.count(3),
       badge: document.querySelectorAll('.slot-count')[0].textContent,
     })`));
-    check('placing adds one block and spends one stone', placed.solids === solidsBefore + 1 && placed.stone === stoneBefore - 1, `${solidsBefore} -> ${placed.solids}, stone ${stoneBefore} -> ${placed.stone}`);
+    check(
+      'placing adds one block and spends one stone',
+      placed.solids === solidsBefore + 1 && placed.stone === stoneBefore - 1,
+      `${solidsBefore} -> ${placed.solids}, stone ${stoneBefore} -> ${placed.stone}`,
+    );
     check('the hotbar badge shows the new count', placed.badge === String(placed.stone), `badge ${placed.badge}`);
 
     // The lens is a held key and a toggle; the legend only shows while it is on.
@@ -207,7 +211,25 @@ async function main() {
     await sleep(300);
     check('T again turns the lens off', (await page.evaluate('window.__loadstone.lens.isEnabled()')) === false);
 
-    // The forge: stand at it with no iron, press E, and hear the cold-forge line; then give iron.
+    // Frame time while the game is actually running, sampled over real animation frames.
+    const frameSample = JSON.parse(await page.evaluate(`new Promise((done) => {
+      const times = [];
+      let last = performance.now();
+      function tick(now) {
+        times.push(now - last);
+        last = now;
+        if (times.length < 90) requestAnimationFrame(tick);
+        else {
+          const sorted = times.slice(5).sort((a, b) => a - b);
+          const average = sorted.reduce((sum, value) => sum + value, 0) / sorted.length;
+          done(JSON.stringify({ average, median: sorted[Math.floor(sorted.length / 2)], worst: sorted[sorted.length - 1] }));
+        }
+      }
+      requestAnimationFrame(tick);
+    })`));
+    check('a running frame stays inside a playable budget', frameSample.average < 120, `${frameSample.average.toFixed(1)} ms average, ${frameSample.worst.toFixed(1)} ms worst (software GL)`);
+
+    // The forge: stand at it with iron and press E.
     const forgeCheck = JSON.parse(await page.evaluate(`(() => {
       const g = window.__loadstone;
       g.player.x = g.info.forge.x;
@@ -219,7 +241,7 @@ async function main() {
       window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', bubbles: true }));
       return JSON.stringify({ girders: g.inventory.count(5), iron: g.inventory.count('iron'), toast: document.querySelector('.toast').textContent });
     })()`));
-    check('E at the forge turns iron into girders', forgeCheck.girders >= 6 && forgeCheck.iron === 0, `${forgeCheck.toast}`);
+    check('E at the forge turns iron into girders', forgeCheck.girders >= 6 && forgeCheck.iron === 0, forgeCheck.toast);
 
     // Taking a find: stand inside the ruined tower and press E.
     const collect = JSON.parse(await page.evaluate(`(() => {
@@ -269,7 +291,7 @@ async function main() {
     await page.evaluate('window.__loadstone.tremors().calm(), true');
     await sleep(300);
 
-    // Falling into the chasm costs a heart, and three falls end the run with the reason on screen.
+    // Falling into the chasm costs a heart; three falls end the run with the reason on screen.
     async function fallIntoChasm() {
       await page.evaluate(`(() => {
         const g = window.__loadstone;
@@ -292,7 +314,7 @@ async function main() {
       reason: document.querySelector('.end-reason') ? document.querySelector('.end-reason').textContent : '',
       shown: !document.querySelector('.screen-end').hidden,
     })`));
-    check('the third loss ends the run on the game-over screen', ended.status === 'lost' && ended.shown, `${ended.reason}`);
+    check('the third loss ends the run on the game-over screen', ended.status === 'lost' && ended.shown, ended.reason);
 
     // R restarts a fresh expedition from the end screen, with every find back in the world.
     await press(page, 'KeyR');

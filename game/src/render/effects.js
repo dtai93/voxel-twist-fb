@@ -1,8 +1,7 @@
 // What a structural failure looks like and feels like: dust puffs where a block breaks, tumbling
-// debris cubes for everything the collapse system has in the air, a little screen shake that builds
-// during a tremor, and a hook where a rumble sound will be attached in a later session. Visual only:
-// nothing here feeds back into the simulation. All the "randomness" is a counter hash, so a replay
-// of the same collapse puffs the same dust.
+// debris cubes for everything the collapse system has in the air, screen shake that builds during a
+// tremor, and a hook for the rumble sound of a later session. Visual only: nothing here feeds back
+// into the simulation. All randomness is a counter hash, so the same collapse puffs the same dust.
 
 import * as THREE from 'three';
 import { AIR, blockKind, colorToRgb } from '../sim/blocks.js';
@@ -11,7 +10,7 @@ const DEBRIS_CAPACITY = 512;
 const DUST_CAPACITY = 480;
 const DUST_LIFE = 0.55;
 
-/** A cheap deterministic 0..1 sequence: the same collapse always throws the same dust. */
+/** Cheap deterministic 0..1 sequence: a repeated collapse throws identical dust. */
 function puffNoise(index, salt) {
   let h = Math.imul(index + 1, 374761393) ^ Math.imul(salt + 7, 668265263);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -19,8 +18,8 @@ function puffNoise(index, salt) {
 }
 
 /**
- * Create the effects rig around `scene`. Returns the handles the game loop needs: burst/emit,
- * per-frame update and the camera shake offset, plus the placeholder rumble listener.
+ * Create the effects rig around `scene`: bursts, per-frame update, the camera shake offset and the
+ * rumble listener list.
  */
 export function createEffects({ scene }) {
   const dummy = new THREE.Object3D();
@@ -37,7 +36,7 @@ export function createEffects({ scene }) {
   debrisMesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
   scene.add(debrisMesh);
 
-  // Dust: one Points object with a fixed pool, positions parked far below the world when dead.
+  // Dust: one Points object with a fixed pool; dead motes are parked far below the world.
   const dustPositions = new Float32Array(DUST_CAPACITY * 3);
   const dustColors = new Float32Array(DUST_CAPACITY * 3);
   dustPositions.fill(-9999);
@@ -72,7 +71,7 @@ export function createEffects({ scene }) {
   let shakeX = 0;
   let shakeY = 0;
 
-  /** Throw a handful of dust motes from a block that just broke, fell or landed. */
+  /** Throw dust motes from a block that just broke, fell or landed. */
   function burst(x, y, z, id = AIR, count = 5) {
     const [r, g, b] = id === AIR ? [0.72, 0.67, 0.58] : colorToRgb(blockKind(id).color);
     for (let i = 0; i < count; i += 1) {
@@ -98,12 +97,12 @@ export function createEffects({ scene }) {
     burst(x, y, z, id, 4);
   }
 
-  /** Add a jolt to the camera; tremor start and heavy collapses call this. */
+  /** Add a jolt to the camera; a tremor start and heavy collapses call this. */
   function addShake(amount) {
     trauma = Math.min(1.4, trauma + amount);
   }
 
-  /** Placeholder for the WebAudio rumble of a later session. */
+  /** Rumble hook for the future WebAudio layer. */
   function triggerRumble(strength = 1) {
     for (const listener of rumbleListeners) listener(strength);
   }
@@ -132,7 +131,7 @@ export function createEffects({ scene }) {
     if (debrisMesh.instanceColor) debrisMesh.instanceColor.needsUpdate = true;
   }
 
-  /** Step dust, shake and debris visuals by dt. */
+  /** Step dust, shake and debris by dt. */
   function update(dt, pieces = []) {
     clock += dt;
     syncDebris(pieces);
@@ -172,7 +171,7 @@ export function createEffects({ scene }) {
     return { dust: live, debris: debrisMesh.count, trauma };
   }
 
-  /** The camera offset for this frame: small, quick, and zero when nothing is shaking. */
+  /** Camera offset for this frame: small, quick, zero when nothing shakes. */
   function shakeOffset() {
     return { x: shakeX, y: shakeY, z: shakeX * 0.4 };
   }

@@ -1,7 +1,6 @@
-// The four screens that are not the game: title, pause, game over and victory, plus the small note
-// shown when a browser refuses pointer lock. They are plain DOM over the live canvas, so the world
-// keeps rendering behind them. This module owns their markup and text; the game loop owns when each
-// one shows and what the numbers are.
+// The four screens that are not the game: title, pause, game over and victory, plus the note shown
+// when a browser refuses pointer lock. Plain DOM over the live canvas, so the world keeps rendering
+// behind them. This module owns the markup and wording; the loop owns when each shows and the numbers.
 
 import { TWIST_SENTENCE } from './hud.js';
 
@@ -41,9 +40,7 @@ function statLine(label, value) {
   return row;
 }
 
-/**
- * Build the screen stack inside `root`. Returns the setters and the click handlers the loop sets.
- */
+/** Build the screen stack inside `root`; returns setters plus click-handler registrations. */
 export function createScreens(root) {
   const stack = element('div', 'screens');
 
@@ -67,7 +64,7 @@ export function createScreens(root) {
   titleCard.appendChild(controlList());
   title.appendChild(titleCard);
 
-  // ---- Pause ---------------------------------------------------------------------------------
+  // ---- Pause --------------------------------------------------------------------------------
   const pause = element('div', 'screen screen-pause');
   const pauseCard = element('div', 'pause-card');
   pauseCard.append(element('h2', null, 'Paused'));
@@ -82,7 +79,7 @@ export function createScreens(root) {
   pauseCard.appendChild(pauseButtons);
   pause.appendChild(pauseCard);
 
-  // ---- Game over -----------------------------------------------------------------------------
+  // ---- Game over ----------------------------------------------------------------------------
   const gameover = element('div', 'screen screen-end');
   const overCard = element('div', 'end-card');
   overCard.dataset.tone = 'lost';
@@ -98,7 +95,7 @@ export function createScreens(root) {
   overCard.append(overReason, overScore, overStats, element('p', 'screen-twist', TWIST_SENTENCE), overRestart);
   gameover.appendChild(overCard);
 
-  // ---- Victory -------------------------------------------------------------------------------
+  // ---- Victory ------------------------------------------------------------------------------
   const victory = element('div', 'screen screen-end screen-victory');
   const winCard = element('div', 'end-card');
   winCard.dataset.tone = 'won';
@@ -114,7 +111,7 @@ export function createScreens(root) {
   winCard.append(winScore, winStats, element('p', 'screen-twist', TWIST_SENTENCE), winRestart);
   victory.appendChild(winCard);
 
-  // ---- Pointer-lock note ---------------------------------------------------------------------
+  // ---- Pointer-lock note --------------------------------------------------------------------
   const lockNote = element('div', 'lock-note', 'The browser refused pointer lock. Click the view to look around.');
   lockNote.hidden = true;
 
@@ -146,7 +143,7 @@ export function createScreens(root) {
     for (const [key, node] of Object.entries(screens)) node.hidden = key !== name;
   }
 
-  /** Fill the game-over card: the reason, the score, the best, and what the run did. */
+  /** Fill the game-over card: reason, score, best and what the run managed. */
   function setGameOver({ reason, score, best, delivered, seconds, collected = 0 }) {
     overReason.textContent = reason;
     overScoreValue.textContent = String(score);
@@ -158,7 +155,7 @@ export function createScreens(root) {
     );
   }
 
-  /** Fill the victory card from the breakdown the run module produces. */
+  /** Fill the victory card from the run module's breakdown. */
   function setVictory({ breakdown, best, seconds }) {
     winScoreValue.textContent = String(breakdown.total);
     winBest.textContent = `best ${best}`;
@@ -172,7 +169,7 @@ export function createScreens(root) {
     );
   }
 
-  /** The pointer-lock fallback: shown only when a lock attempt was refused. */
+  /** The pointer-lock fallback note: shown only when a lock attempt was refused. */
   function setLockNote(text) {
     if (!text) {
       lockNote.hidden = true;

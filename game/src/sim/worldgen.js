@@ -1,18 +1,18 @@
-// Deterministic generation of the LOADSTONE valley from a seed: a bowl of mountains around a rolling
-// plateau, split east from west by a wide sheer-sided chasm, with caves under the stone (ore veins
-// and glowing heartstone crystals), stands of timber, and a lantern beacon on the far plateau.
-// Imports only pure simulation modules: no three.js, no DOM, same seed and same world every run.
+// LOADSTONE's valley, generated deterministically from a seed: mountains ringing a rolling plateau,
+// split west from east by a sheer-sided chasm, with caves, ore veins, glowing crystals, stands of
+// timber and a lantern beacon on the far side. Imports pure simulation modules only: same seed,
+// same world, every time, and no three.js or DOM anywhere near it.
 
 import { AIR, BARK, BEDROCK, DIRT, GIRDER, GRASS, LANTERN, LEAF, ORE, STONE, TIMBER } from './blocks.js';
 import { createNoise } from './noise.js';
 import { createRng } from './rng.js';
 import { WORLD_SIZE_X, WORLD_SIZE_Y, WORLD_SIZE_Z } from './world.js';
 
-/** The chasm splits the valley around this x, running the full length of z. */
+/** The chasm runs the whole z length of the valley around this x. */
 export const CHASM_CENTER_X = 51;
-/** Both plateaus are levelled to roughly this height so the canyon walls read as cliffs. */
+/** Both plateaus are levelled near this height, so the canyon walls stand as cliffs. */
 export const PLATEAU_HEIGHT = 30;
-/** Where the player starts, and where the far beacon tower stands. */
+/** Player start, and the far plateau where the beacon tower stands. */
 export const SPAWN_POINT = { x: 22, z: 48 };
 export const BEACON_POINT = { x: 70, z: 48 };
 
@@ -27,7 +27,7 @@ function smoothstep(edge0, edge1, value) {
   return t * t * (3 - 2 * t);
 }
 
-/** Pull a height toward `target` smoothly inside `radius` blocks of a point. */
+/** Let a height relax toward `target` inside `radius` blocks of a point. */
 function levelAround(height, x, z, cx, cz, radius, target) {
   const distance = Math.hypot(x - cx, z - cz);
   if (distance >= radius) return height;
@@ -35,14 +35,14 @@ function levelAround(height, x, z, cx, cz, radius, target) {
   return height + (target - height) * weight;
 }
 
-/** Half the chasm's width at a given z: jagged, and wide enough to read as a canyon, not a ditch. */
+/** Half width of the chasm at a z: jagged, wide enough to read as a canyon rather than a ditch. */
 function chasmHalfWidth(z, noise) {
   return 5.2 + noise.noise2(z * 0.055, 4.2) * 3;
 }
 
 /**
- * Build the world in place: terrain, chasm, caves, minerals, flora and landmarks. Fills
- * `world.info` with the spawn, the beacon site and the chasm's shape, and marks every chunk dirty.
+ * Build a world in place: terrain, chasm, caves, minerals, flora, landmarks. Fills `world.info`
+ * (spawn, beacon, chasm shape, crystals, vein count) and marks every chunk dirty.
  */
 export function generateWorld(world, seed = world.seed) {
   const noise = createNoise(seed);
@@ -50,7 +50,7 @@ export function generateWorld(world, seed = world.seed) {
   const heights = new Int16Array(WORLD_SIZE_X * WORLD_SIZE_Z);
   const heightAt = (x, z) => heights[clamp(x, 0, WORLD_SIZE_X - 1) + clamp(z, 0, WORLD_SIZE_Z - 1) * WORLD_SIZE_X];
 
-  /** Raw mountain-valley height of the grass surface at a column, before any levelling. */
+  /** Raw mountain-valley grass height at a column, before levelling. */
   function rawHeight(x, z) {
     const broad = noise.fbm2(x * 0.028, z * 0.028, 4);
     const detail = noise.fbm2(x * 0.085, z * 0.085, 2);
@@ -59,8 +59,7 @@ export function generateWorld(world, seed = world.seed) {
     return 24 + broad * 7 + detail * 2 + mountain;
   }
 
-  // 1. Surface heights: a rolling valley floor lifted into mountains at every edge, levelled where
-  //    the player spawns and where the beacon tower will stand.
+  // 1. Surface heights: rolling floor, mountains at every edge, levelled at spawn and at the tower.
   for (let z = 0; z < WORLD_SIZE_Z; z += 1) {
     for (let x = 0; x < WORLD_SIZE_X; x += 1) {
       let h = rawHeight(x, z);
@@ -70,7 +69,7 @@ export function generateWorld(world, seed = world.seed) {
     }
   }
 
-  // 2. Ground columns: bedrock floor, stone body, a dirt crust and a grass cap.
+  // 2. Ground columns: bedrock base, stone body, a dirt crust, a grass cap.
   world.data.fill(AIR);
   for (let z = 0; z < WORLD_SIZE_Z; z += 1) {
     for (let x = 0; x < WORLD_SIZE_X; x += 1) {
@@ -87,8 +86,8 @@ export function generateWorld(world, seed = world.seed) {
     }
   }
 
-  // 3. The chasm: a jagged canyon cut down to a rubble floor, with heartstone veins glowing on its
-  //    walls so the gap reads from far away.
+  // 3. The chasm. The gorge narrows as it deepens, stepping in ledges rather than one flat slab, and
+  //    it never overhangs, so no rock is left hanging over the drop.
   const chasmFloor = 4;
   for (let z = 0; z < WORLD_SIZE_Z; z += 1) {
     const baseHalf = chasmHalfWidth(z, noise);
@@ -96,8 +95,6 @@ export function generateWorld(world, seed = world.seed) {
     for (let x = Math.floor(CHASM_CENTER_X - reach); x <= Math.ceil(CHASM_CENTER_X + reach); x += 1) {
       if (x < 0 || x >= WORLD_SIZE_X) continue;
       const top = heightAt(x, z);
-      // The gorge narrows as it deepens, so its walls step in ledges instead of dropping as one flat
-      // slab, and the profile never overhangs: no rock is left hanging over the drop.
       for (let y = chasmFloor + 1; y <= top + 3; y += 1) {
         const rise = clamp((y - chasmFloor) / 16, 0, 1);
         const half = baseHalf * (0.38 + 0.62 * rise);
@@ -110,7 +107,7 @@ export function generateWorld(world, seed = world.seed) {
       }
     }
   }
-  // Rubble and a few dropped lantern crystals along the narrow canyon floor.
+  // Rubble and dropped lantern crystals on the narrow canyon floor.
   for (let z = 2; z < WORLD_SIZE_Z - 2; z += 3) {
     if (!rng.chance(0.6)) continue;
     const floorHalf = Math.max(1, Math.round(chasmHalfWidth(z, noise) * 0.42) - 1);
@@ -118,21 +115,20 @@ export function generateWorld(world, seed = world.seed) {
     world.setRaw(x, chasmFloor + 1, z, rng.chance(0.3) ? LANTERN : STONE);
   }
 
-  // 4. Caves: two stacked noise fields carve tunnels and chambers below the crust, but never break
-  //    the surface (a column always keeps four blocks of roof).
+  // 4. Caves: two stacked noise fields carve tunnels below the crust, always leaving four blocks of
+  //    roof so the surface never breaks open.
   for (let z = 1; z < WORLD_SIZE_Z - 1; z += 1) {
     for (let x = 1; x < WORLD_SIZE_X - 1; x += 1) {
       const top = heightAt(x, z);
       for (let y = 6; y <= top - 4; y += 1) {
         if (Math.abs(x - CHASM_CENTER_X) < 1) continue;
-        const tunnel = noise.fbm3(x * 0.075, y * 0.1, z * 0.075, 3);
-        if (tunnel > CAVE_THRESHOLD) world.setRaw(x, y, z, AIR);
+        if (noise.fbm3(x * 0.075, y * 0.1, z * 0.075, 3) > CAVE_THRESHOLD) world.setRaw(x, y, z, AIR);
       }
     }
   }
 
-  // 4b. Exposed cliff faces in the gorge: ore seams and heartstone crystals, only ever converted
-  //     from stone that is already touching open air, so nothing is placed floating.
+  // 4b. Gorge cliff faces: ore seams and crystals, converted only from stone that already touches
+  //     open air, so nothing is ever placed floating.
   for (let z = 2; z < WORLD_SIZE_Z - 2; z += 1) {
     const top = heightAt(CHASM_CENTER_X, z);
     for (let x = CHASM_CENTER_X - 12; x <= CHASM_CENTER_X + 12; x += 1) {
@@ -149,7 +145,7 @@ export function generateWorld(world, seed = world.seed) {
     }
   }
 
-  // 5. Ore veins in the stone: short blobs so they read as deposits rather than speckle.
+  // 5. Ore veins in the stone: short blobs, so they read as deposits rather than speckle.
   let veins = 0;
   for (let attempt = 0; attempt < 900 && veins < 70; attempt += 1) {
     const x = rng.between(3, WORLD_SIZE_X - 4);
@@ -168,7 +164,7 @@ export function generateWorld(world, seed = world.seed) {
     veins += 1;
   }
 
-  // 6. Heartstone crystals: lantern clusters tucked into cave walls, the only light underground.
+  // 6. Lantern clusters on cave walls: the only light underground, and a reason to go in.
   const crystals = [];
   for (let attempt = 0; attempt < 2600 && crystals.length < 14; attempt += 1) {
     const x = rng.between(5, WORLD_SIZE_X - 6);
@@ -192,7 +188,7 @@ export function generateWorld(world, seed = world.seed) {
     }
   }
 
-  // 7. Timber stands on the plateaus, kept off the chasm lip and away from the landmarks.
+  // 7. Timber stands, kept off the chasm lip and away from the landmarks.
   let planted = 0;
   for (let attempt = 0; attempt < 700 && planted < 26; attempt += 1) {
     const x = rng.between(4, WORLD_SIZE_X - 5);
@@ -224,8 +220,7 @@ export function generateWorld(world, seed = world.seed) {
     planted += 1;
   }
 
-  // 8. The far beacon: a stone plinth with girder legs and a lantern crown, the aiming point that
-  //    lures a player across the chasm.
+  // 8. The beacon: a stone plinth with girder legs and a lantern crown, the lure across the chasm.
   const beaconGround = heights[BEACON_POINT.x + BEACON_POINT.z * WORLD_SIZE_X];
   for (let dz = -2; dz <= 2; dz += 1) {
     for (let dx = -2; dx <= 2; dx += 1) {
@@ -251,7 +246,7 @@ export function generateWorld(world, seed = world.seed) {
   world.setRaw(BEACON_POINT.x, beaconGround + 4, BEACON_POINT.z, TIMBER);
   world.setRaw(BEACON_POINT.x, beaconGround + 5, BEACON_POINT.z, LANTERN);
 
-  // 9. A waymark cairn a few steps from the spawn, so the first view has a fixed landmark.
+  // 9. A waymark cairn near the spawn, so the first view has a fixed landmark.
   const markX = SPAWN_POINT.x + 4;
   const markZ = SPAWN_POINT.z - 4;
   const markGround = heights[markX + markZ * WORLD_SIZE_X];
@@ -259,7 +254,7 @@ export function generateWorld(world, seed = world.seed) {
   world.setRaw(markX, markGround + 2, markZ, STONE);
   world.setRaw(markX, markGround + 3, markZ, LANTERN);
 
-  // 10. Hand the playable landmarks to the rest of the game.
+  // 10. Hand the landmarks to the rest of the game and open the spawn cell.
   const spawnGround = heights[SPAWN_POINT.x + SPAWN_POINT.z * WORLD_SIZE_X];
   for (let dy = 1; dy <= 2; dy += 1) world.setRaw(SPAWN_POINT.x, spawnGround + dy, SPAWN_POINT.z, AIR);
   world.info = {

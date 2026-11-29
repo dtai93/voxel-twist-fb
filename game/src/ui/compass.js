@@ -1,6 +1,6 @@
-// The compass: a small arrow that points from the player's view toward the current objective (the
-// nearest find, or the beacon once the find is in hand). It is DOM, like the rest of the HUD, and
-// takes a screen angle computed by the game loop: 0 points straight ahead, positive to the right.
+// The compass: a small arrow pointing from the player's view toward the current objective (the
+// nearest find, or the beacon once finds are in hand). DOM like the rest of the HUD; it takes a
+// screen angle from the game loop, where 0 points ahead and positive is to the right.
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -30,8 +30,8 @@ export function createCompass(root) {
   root.appendChild(wrap);
 
   /**
-   * Point at an objective: `angle` is radians in screen space (0 ahead, + right), `distance` in
-   * blocks. Passing null hides the compass (victory, end screens).
+   * Point at an objective: `angle` in radians of screen space (0 ahead, positive right), `distance`
+   * in blocks. Null hides the compass on end screens.
    */
   function setTarget(target) {
     if (!target) {
@@ -50,13 +50,13 @@ export function createCompass(root) {
 }
 
 /**
- * The screen-space angle from a yaw to a world point: negative means the target is to the player's
- * left, positive to the right, and ±PI means directly behind. Pure maths, so the tests can check it.
+ * Screen-space angle from a yaw to a world point: negative is left, positive right, plus/minus PI
+ * straight behind. Pure maths, so the tests can check it.
  */
 export function bearingToTarget(player, target) {
   const dx = target.x - player.x;
   const dz = target.z - player.z;
-  // The camera's forward vector for this yaw is (-sin(yaw), -cos(yaw)) in x/z.
+  // With this yaw convention the camera's forward vector is (-sin, -cos) and its right is (cos, -sin).
   const forwardX = -Math.sin(player.yaw);
   const forwardZ = -Math.cos(player.yaw);
   const rightX = Math.cos(player.yaw);

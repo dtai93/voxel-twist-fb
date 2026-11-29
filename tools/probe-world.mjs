@@ -1,7 +1,6 @@
-// A Node probe for the pure simulation modules (no three.js, no DOM): generate a world, print its
-// landmarks and block census, cast a few rays, and drop a player onto the spawn to prove gravity and
-// collision settle. Run it with `node tools/probe-world.mjs [seed]`; it is a development check, not
-// part of the game the browser loads.
+// Node probe for the pure simulation modules (no three.js, no DOM): generate a world, print its
+// landmarks and a block census, cast a ray, then drop a player onto the spawn to prove gravity and
+// collision settle. `node tools/probe-world.mjs [seed]`. Development check only.
 import { performance } from 'node:perf_hooks';
 import { AIR, BLOCK_KINDS } from '../game/src/sim/blocks.js';
 import { createWorld } from '../game/src/sim/world.js';
@@ -36,18 +35,18 @@ for (const [id, count] of [...census.entries()].sort((a, b) => a[0] - b[0])) {
   console.log(`  ${String(id).padStart(2)} ${BLOCK_KINDS[id].key.padEnd(8)} ${count}`);
 }
 
-// Surface profile across the chasm, at z = 48: the lip heights on either side and the drop.
+// Surface profile across the chasm at z = 48: lip heights either side and the drop between them.
 const profile = [];
 for (let x = 40; x <= 62; x += 1) profile.push(`${x}:${world.topSolidY(x, 48)}`);
 console.log('chasm profile z=48 ->', profile.join(' '));
 
-// Rays: one from the spawn eye toward the beacon, one straight down over the chasm.
+// One ray from the spawn eye toward the beacon, one straight down the gorge.
 const player = createPlayer(info.spawn, -Math.PI / 2, -0.12);
 const eye = eyePosition(player);
 const hit = raycastVoxel(world, eye, lookDirection(-Math.PI / 2, -0.12), 7);
 console.log('ray toward the beacon ->', hit && { x: hit.x, y: hit.y, z: hit.z, nx: hit.nx, ny: hit.ny, nz: hit.nz, block: hit.block });
 
-// Drop the player from two blocks above the spawn and step two seconds of gravity.
+// Lift the player two blocks and run two seconds of gravity.
 player.y += 2;
 let grounded = 0;
 for (let i = 0; i < 120; i += 1) {
@@ -56,6 +55,6 @@ for (let i = 0; i < 120; i += 1) {
 }
 console.log('player after drop ->', { x: player.x.toFixed(2), y: player.y.toFixed(2), z: player.z.toFixed(2), grounded });
 
-// Mining sanity: the block under the player must be a kind with finite hardness.
+// The block underfoot must be a kind with finite hardness.
 const under = world.get(Math.floor(player.x), Math.floor(player.y - 0.2), Math.floor(player.z));
 console.log('block underfoot ->', BLOCK_KINDS[under].key, 'hardness', BLOCK_KINDS[under].hardness);

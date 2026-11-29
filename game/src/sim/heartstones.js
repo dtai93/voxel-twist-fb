@@ -1,34 +1,33 @@
-// The five heartstones and the two places that make a run: the forge by the spawn and the beacon on
-// the far plateau. This module owns WHERE the finds are and how close the player must stand, and it
-// writes the finds into the voxel grid so the mesher and the load rule see them like anything else.
-// Placement is deterministic and always on solid rock: a heartstone never floats. Pure simulation.
+// Where the expedition happens: five heartstones, the forge beside the spawn and the beacon on the
+// far plateau. This module decides placement and reach, and it writes finds into the voxel grid so
+// the mesher and the load rule treat them like any other block. Deterministic, and always on solid
+// rock: a heartstone never floats. Pure simulation.
 //
-// Sites, in the order the run is built to teach them:
-//   1. the ruined tower on the start plateau   (walk in, take it)
-//   2. an ember cave crystal under the start plateau
-//   3. a ledge halfway down the chasm wall     (build out or down to it)
-//   4. a deeper cave seam on the far side
-//   5. the far plateau, within sight of the beacon
+// Teaching order of the sites:
+//   1. the ruined tower on the start plateau    (walk in, press E)
+//   2. an ember cave under the start plateau
+//   3. a ledge halfway down the chasm wall      (build out over air)
+//   4. a deeper seam in a far-side cave
+//   5. the far plateau, in sight of the beacon
 
 import { AIR, FORGE, HEARTSTONE, STONE, blockKind } from './blocks.js';
 import { BEACON_POINT, CHASM_CENTER_X, SPAWN_POINT } from './worldgen.js';
 
-/** How close a player must stand to take a heartstone, in blocks. */
+/** Reach for taking a find, in blocks. */
 export const COLLECT_RANGE = 3.4;
-/** How close a player must stand to the beacon to hand one over. */
+/** Reach for handing a find to the beacon. */
 export const DELIVER_RANGE = 5.5;
-/** How close a player must stand to a forge to use it. */
+/** Reach for working the forge. */
 export const FORGE_RANGE = 3.4;
 
 const TOWER_HALF = 2;
 const TOWER_HEIGHT = 7;
 
 function isSolidGround(world, x, y, z) {
-  const below = world.get(x, y - 1, z);
-  return below !== AIR && world.solidAt(x, y - 1, z);
+  return world.get(x, y - 1, z) !== AIR && world.solidAt(x, y - 1, z);
 }
 
-/** Clear a box to air through the world's edit path (dirty chunks, player-laid rules). */
+/** Clear a box through the world's edit path, so dirty chunks and laid-block flags stay correct. */
 function clearBox(world, x0, x1, y0, y1, z0, z1) {
   for (let y = y0; y <= y1; y += 1) {
     for (let z = z0; z <= z1; z += 1) {
@@ -39,7 +38,7 @@ function clearBox(world, x0, x1, y0, y1, z0, z1) {
   }
 }
 
-/** The ground height of a column, searched outward from a preferred point. */
+/** Ground level near a point, searched in growing rings. */
 function groundNear(world, preferX, preferZ, radius = 10) {
   for (let ring = 0; ring <= radius; ring += 1) {
     for (let dz = -ring; dz <= ring; dz += 1) {
@@ -56,9 +55,10 @@ function groundNear(world, preferX, preferZ, radius = 10) {
   return null;
 }
 
-/** A flat 5x5 patch of ground with sky above, for the ruined tower. */
+/** Find a flat 5x5 patch with sky above for the ruined tower. */
 function findTowerSite(world, info) {
   for (let attempt = 0; attempt < 40; attempt += 1) {
+    // A golden-angle spiral around the spawn: evenly spread candidates, deterministic order.
     const angle = attempt * 2.399;
     const distance = 13 + (attempt % 6);
     const x = Math.round(SPAWN_POINT.x + Math.cos(angle) * distance);
@@ -89,14 +89,14 @@ function findTowerSite(world, info) {
 }
 
 /**
- * A broken stone tower: a 5x5 shell, a doorway, a collapsed corner, and a heartstone standing on
- * the floor inside. Every wall block rests on the one below it, so the ruin is stable as built.
+ * A broken stone tower: 5x5 shell, a doorway, one collapsed corner, a floor, and a heartstone
+ * standing inside. Every wall block rests on the one below, so the ruin is stable as built.
  */
 function buildRuinedTower(world, site) {
   const { x, y, z } = site;
-  // Level the whole footprint up to the chosen floor height first: on a rolling plateau one corner
-  // can sit a block lower, and a wall raised from the average would start with a block of air under
-  // it — exactly the floating ruin this game is about not having.
+  // Level the footprint to the chosen floor height first. On a rolling plateau a corner can sit a
+  // block lower, and a wall raised from the average would start with air under it: exactly the
+  // floating ruin this game is about not having.
   for (let dz = -TOWER_HALF; dz <= TOWER_HALF; dz += 1) {
     for (let dx = -TOWER_HALF; dx <= TOWER_HALF; dx += 1) {
       const top = world.topSolidY(x + dx, z + dz);
@@ -104,14 +104,14 @@ function buildRuinedTower(world, site) {
     }
   }
   clearBox(world, x - TOWER_HALF, x + TOWER_HALF, y + 1, y + TOWER_HEIGHT + 1, z - TOWER_HALF, z + TOWER_HALF);
-  // Dress the floor so the inside reads as a floor rather than a grass patch.
+  // Dress the inner floor so it reads as flagstones, not a grass patch.
   for (let dz = -TOWER_HALF + 1; dz <= TOWER_HALF - 1; dz += 1) {
     for (let dx = -TOWER_HALF + 1; dx <= TOWER_HALF - 1; dx += 1) world.set(x + dx, y, z + dz, STONE);
   }
   for (let dz = -TOWER_HALF; dz <= TOWER_HALF; dz += 1) {
     for (let dx = -TOWER_HALF; dx <= TOWER_HALF; dx += 1) {
       if (Math.abs(dx) !== TOWER_HALF && Math.abs(dz) !== TOWER_HALF) continue;
-      // Ruined: the north-east corner stops after two courses, and the top course is gone in places.
+      // Ruined: the north-east corner stops after two courses, and the top course is broken.
       const corner = dx === TOWER_HALF && dz === -TOWER_HALF;
       const maxHeight = corner ? 2 : TOWER_HEIGHT - ((dx + dz + 6) % 3 === 0 ? 2 : 0);
       for (let level = 1; level <= maxHeight; level += 1) {
@@ -120,23 +120,21 @@ function buildRuinedTower(world, site) {
       }
     }
   }
-  // The doorway: two blocks of the south wall, centre.
+  // Doorway: two courses of the south wall, centre.
   world.set(x, y + 1, z + TOWER_HALF, AIR);
   world.set(x, y + 2, z + TOWER_HALF, AIR);
-  // A fallen lintel outside, so the ruin reads as collapsed rather than unfinished.
+  // A fallen lintel outside, so it reads as collapsed rather than unfinished.
   world.set(x - 1, y + 1, z + TOWER_HALF + 1, STONE);
   world.set(x + 1, y + 1, z + TOWER_HALF + 2, STONE);
 
-  const heartX = x;
-  const heartY = y + 1;
-  const heartZ = z;
-  world.set(heartX, heartY, heartZ, HEARTSTONE);
-  return { x: heartX, y: heartY, z: heartZ };
+  const heart = { x, y: y + 1, z };
+  world.set(heart.x, heart.y, heart.z, HEARTSTONE);
+  return heart;
 }
 
 /**
- * A cave cell: open, with solid rock under it and headroom above, at least six blocks below the
- * surface and away from the chasm cut, touching a wall. Deterministic scan, starting from `prefer`.
+ * A cave shelf: open, solid rock beneath, two blocks of headroom, at least five below the surface,
+ * away from the chasm cut and touching a wall. Deterministic full scan, closest to `prefer` wins.
  */
 function findCaveShelf(world, prefer, { minY = 8, maxY = 26, minDistance = 14 } = {}) {
   let best = null;
@@ -149,11 +147,11 @@ function findCaveShelf(world, prefer, { minY = 8, maxY = 26, minDistance = 14 } 
         if (world.get(x, y, z) !== AIR) continue;
         if (!isSolidGround(world, x, y, z)) continue;
         if (world.get(x, y + 1, z) !== AIR || world.get(x, y + 2, z) !== AIR) continue;
-        let wall = 0;
+        let walls = 0;
         for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          if (world.solidAt(x + dx, y, z + dz)) wall += 1;
+          if (world.solidAt(x + dx, y, z + dz)) walls += 1;
         }
-        if (wall < 1) continue;
+        if (walls < 1) continue;
         const distance = Math.hypot(x - prefer.x, z - prefer.z) + Math.abs(y - prefer.y) * 0.5;
         if (distance < minDistance) continue;
         if (!best || distance < best.distance) best = { x, y, z, distance };
@@ -164,7 +162,7 @@ function findCaveShelf(world, prefer, { minY = 8, maxY = 26, minDistance = 14 } 
   return best;
 }
 
-/** A shelf on the chasm wall: open air with rock beneath, high enough to be a ledge, not the floor. */
+/** A shelf on the chasm wall: open, rock under it, high enough to be a ledge, exposed on two sides. */
 function findChasmLedge(world, preferZ) {
   let best = null;
   for (let z = 8; z < world.depth - 8; z += 1) {
@@ -175,7 +173,6 @@ function findChasmLedge(world, preferZ) {
           if (world.get(x, y, z) !== AIR) continue;
           if (!isSolidGround(world, x, y, z)) continue;
           if (world.get(x, y + 1, z) !== AIR || world.get(x, y + 2, z) !== AIR) continue;
-          // A ledge is exposed: one side must fall away over the gorge.
           const openSides = [[1, 0], [-1, 0], [0, 1], [0, -1]]
             .filter(([dx, dz]) => world.get(x + dx, y - 1, z + dz) === AIR).length;
           if (openSides < 2) continue;
@@ -189,12 +186,12 @@ function findChasmLedge(world, preferZ) {
   return best;
 }
 
-/** The forge: one block of worked stone with coals in it, a few steps from the spawn cairn. */
+/** The forge: one worked-stone block with coals, a few steps from the spawn cairn. */
 function placeForge(world, info) {
   const spot = groundNear(world, Math.round(info.spawn.x) + 3, Math.round(info.spawn.z) + 3, 8);
   const base = spot ?? { x: Math.round(info.spawn.x) + 3, y: Math.round(info.spawn.y) - 1, z: Math.round(info.spawn.z) + 3 };
   const forge = { x: base.x, y: base.y + 1, z: base.z };
-  // A slab to stand the forge on, so it is never a block perched on a slope.
+  // Stand it on a stone slab so it is never perched on a slope.
   world.set(forge.x, base.y, forge.z, STONE);
   world.set(forge.x, forge.y, forge.z, FORGE);
   world.set(forge.x + 1, forge.y, forge.z, AIR);
@@ -204,7 +201,7 @@ function placeForge(world, info) {
 }
 
 /**
- * Put the five finds, the ruined tower and the forge into a generated world. Returns the sites in
+ * Write the five finds, the tower and the forge into a generated world. Returns the sites in
  * teaching order plus the forge cell, and fills `info.heartstones` / `info.forge`.
  */
 export function placeHeartstones(world, info) {
@@ -214,7 +211,7 @@ export function placeHeartstones(world, info) {
   const towerHeart = buildRuinedTower(world, towerSite);
   sites.push({ id: 'tower', label: 'The ruined tower', place: 'ruined tower', ...towerHeart });
 
-  /** A last-resort find on open ground, so a seed can never ship fewer than five heartstones. */
+  /** Last-resort find on open ground, so a seed can never ship fewer than five heartstones. */
   function groundSite(prefer, id, label, place) {
     const spot = groundNear(world, prefer.x, prefer.z, 16) ?? { x: prefer.x, y: 30, z: prefer.z };
     const cell = { x: spot.x, y: spot.y + 1, z: spot.z };
@@ -259,8 +256,8 @@ export function placeHeartstones(world, info) {
 }
 
 /**
- * The target the compass points at: the nearest find still out in the world, or the beacon once
- * everything has been picked up, or null when the run is already won.
+ * What the compass points at: the nearest find still out in the world, else the beacon once all
+ * finds are taken, or null when the run is already won.
  */
 export function nextObjective(sites, playerPosition, beacon, { delivered = 0, deliveredToWin = 5 } = {}) {
   if (delivered >= deliveredToWin) return null;
@@ -281,7 +278,7 @@ export function nextObjective(sites, playerPosition, beacon, { delivered = 0, de
   };
 }
 
-/** The nearest uncollected heartstone within reach of the player, or null. */
+/** The nearest uncollected find within reach, or null. */
 export function heartstoneInReach(sites, playerPosition) {
   let best = null;
   for (const site of sites) {
@@ -293,7 +290,7 @@ export function heartstoneInReach(sites, playerPosition) {
   return best ? best.site : null;
 }
 
-/** Take a find out of the world and mark it collected. Returns the site, or null if out of reach. */
+/** Take a find out of the world and mark it. Returns the site, or null when out of reach. */
 export function collectHeartstone(world, sites, playerPosition) {
   const site = heartstoneInReach(sites, playerPosition);
   if (!site) return null;
@@ -302,18 +299,18 @@ export function collectHeartstone(world, sites, playerPosition) {
   return site;
 }
 
-/** Whether the player is standing close enough to the beacon to hand a heartstone over. */
+/** Close enough to the beacon to hand a find over? */
 export function atBeacon(beacon, playerPosition) {
   return Math.hypot(beacon.x - playerPosition.x, beacon.y - playerPosition.y, beacon.z - playerPosition.z) <= DELIVER_RANGE;
 }
 
-/** Whether the player is standing close enough to the forge to work it. */
+/** Close enough to a forge to work it? */
 export function atForge(forge, playerPosition) {
   if (!forge) return false;
   return Math.hypot(forge.x - playerPosition.x, forge.y - playerPosition.y, forge.z - playerPosition.z) <= FORGE_RANGE;
 }
 
-/** The five finds, in plain words, for the objective card and the victory screen. */
+/** The five finds in plain words, for the objective card and the victory screen. */
 export function siteSummary(sites) {
   return sites.map((site) => `${blockKind(HEARTSTONE).name} — ${site.label}${site.collected ? ' (taken)' : ''}`);
 }

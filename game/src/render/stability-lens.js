@@ -1,24 +1,21 @@
-// The builder's instrument: a lens that paints every exposed block by how well it is held — green
-// when it is safe, amber when it is working, red when it is about to come down — plus a ghost of the
-// block under the player's aim with its predicted stability.
-//
-// The tint is its own face mesh, built one 16-cube chunk at a time, so it can be refreshed
-// incrementally: an edit dirties the chunks around it, and the render loop spends a few milliseconds
-// a frame rebuilding them nearest-first. Turning the lens on never stalls the frame either; the tint
-// simply fills in. `rebuild(camera)` forces the whole visible set at once, which the shot harness
-// uses so a screenshot catches a complete lens.
+// The builder's instrument: a lens painting every exposed block by how well it is held (green safe,
+// amber working, red about to drop), plus a ghost of the block under the aim with its predicted
+// stability. The tint is its own face mesh built one 16-cube chunk at a time, so it refreshes
+// incrementally: an edit dirties the chunks around it and the loop spends a few milliseconds a frame
+// rebuilding nearest-first. Turning the lens on never stalls a frame; the tint fills in. `rebuild`
+// forces the whole visible set at once, which the shot harness uses so a capture catches it complete.
 
 import * as THREE from 'three';
 import { AIR, isOpaque } from '../sim/blocks.js';
 import { stabilityLabel, stabilityVerdict } from '../sim/stability.js';
 
-/** How far from the camera the tint reaches: past this the fog has taken over anyway. */
+/** How far the tint reaches; beyond this the fog has taken over anyway. */
 const LENS_RADIUS = 40;
 const CHUNK = 16;
 const REBUILD_BUDGET_MS = 6;
 const VISIBLE_REFRESH_SECONDS = 0.4;
 
-/** The six block faces as quads, wound counter-clockwise seen from outside. */
+/** The six block faces as quads, counter-clockwise seen from outside. */
 const FACES = [
   { normal: [1, 0, 0], corners: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]] },
   { normal: [-1, 0, 0], corners: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]] },
@@ -56,8 +53,8 @@ function stabilityAlpha(value) {
 }
 
 /**
- * Create the lens. `labelRoot` is the HUD element the ghost's stability label lives in; the lens
- * owns that node because it projects it over a world cell each frame.
+ * Create the lens. `labelRoot` hosts the ghost's verdict label; the lens owns that node because it
+ * projects it over a world cell every frame.
  */
 export function createStabilityLens({ scene, world, field, labelRoot }) {
   const group = new THREE.Group();
@@ -105,12 +102,12 @@ export function createStabilityLens({ scene, world, field, labelRoot }) {
   let enabled = false;
   let ghostCell = null;
 
-  function chunkKeyOf(cx, cy, cz) {
+  function keyOf(cx, cy, cz) {
     return `${cx},${cy},${cz}`;
   }
 
-  /** Build the tint for one 16-cube chunk, or null when no face in it is exposed near the camera. */
-  function buildChunkGeometry(cx, cy, cz, center) {
+  /** Build the tint for one chunk, or null when nothing in it is exposed near the camera. */
+  function buildTint(cx, cy, cz, center) {
     const positions = [];
     const colors = [];
     const indices = [];
@@ -125,8 +122,7 @@ export function createStabilityLens({ scene, world, field, labelRoot }) {
     for (let y = minY; y <= maxY; y += 1) {
       for (let z = minZ; z <= maxZ; z += 1) {
         for (let x = minX; x <= maxX; x += 1) {
-          const id = world.get(x, y, z);
-          if (id === AIR) continue;
+          if (world.get(x, y, z) === AIR) continue;
           const dx = x + 0.5 - center.x;
           const dy = y + 0.5 - center.y;
           const dz = z + 0.5 - center.z;
@@ -136,8 +132,7 @@ export function createStabilityLens({ scene, world, field, labelRoot }) {
           const alpha = stabilityAlpha(value);
           let base = positions.length / 3;
           for (const face of FACES) {
-            const neighbour = world.get(x + face.normal[0], y + face.normal[1], z + face.normal[2]);
-            if (isOpaque(neighbour)) continue;
+            if (isOpaque(world.get(x + face.normal[0], y + face.normal[1], z + face.normal[2]))) continue;
             const shade = 0.82 + 0.18 * (face.normal[1] > 0 ? 1 : face.normal[1] < 0 ? 0.25 : 0.6);
             for (const corner of face.corners) {
               positions.push(x + corner[0], y + corner[1], z + corner[2]);
@@ -168,8 +163,8 @@ export function createStabilityLens({ scene, world, field, labelRoot }) {
   }
 
   function ensureChunk(cx, cy, cz, center) {
-    const key = chunkKeyOf(cx, cy, cz);
-    const geometry = buildChunkGeometry(cx, cy, cz, center);
+    const key = keyOf(cx, cy, cz);
+    const geometry = buildTint(cx, cy, cz, center);
     const existing = chunkMeshes.get(key);
     if (!geometry) {
       if (existing) disposeChunk(key);
@@ -186,7 +181,6 @@ export function createStabilityLens({ scene, world, field, labelRoot }) {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = `lens-chunk-${key}`;
     mesh.renderOrder = 3;
-    mesh.frustumCulled = true;
     group.add(mesh);
     faceCount += geometry.index.count / 6;
     chunkMeshes.set(key, { mesh, faces: geometry.index.count / 6 });
@@ -223,13 +217,16 @@ export function createStabilityLens({ scene, world, field, labelRoot }) {
     for (let dy = -1; dy <= 1; dy += 1) {
       for (let dz = -1; dz <= 1; dz += 1) {
         for (let dx = -1; dx <= 1; dx += 1) {
-          dirty.set(chunkKeyOf(baseX + dx, baseY + dy, baseZ + dz), { cx: baseX + dx, cy: baseY + dy, cz: baseZ + dz });
+          const cx = baseX + dx;
+          const cy = baseY + dy;
+          const cz = baseZ + dz;
+          dirty.set(keyOf(cx, cy, cz), { cx, cy, cz });
         }
       }
     }
   }
 
-  /** Queue every chunk the lens knows about: a tremor changed the decay scale globally. */
+  /** Queue every chunk the lens holds: a tremor changed the decay scale globally. */
   function invalidateAll() {
     for (const key of chunkMeshes.keys()) {
       const [cx, cy, cz] = key.split(',').map(Number);
@@ -240,11 +237,9 @@ export function createStabilityLens({ scene, world, field, labelRoot }) {
   function setEnabled(next, camera) {
     if (enabled === next) return;
     enabled = next;
-    group.visible = !!next;
+    group.visible = Boolean(next);
     if (next && camera) {
-      for (const chunk of visibleChunks(camera.position)) {
-        dirty.set(chunkKeyOf(chunk.cx, chunk.cy, chunk.cz), chunk);
-      }
+      for (const chunk of visibleChunks(camera.position)) dirty.set(keyOf(chunk.cx, chunk.cy, chunk.cz), chunk);
       visibleTimer = VISIBLE_REFRESH_SECONDS;
       lastCenter = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
     } else {
@@ -258,7 +253,7 @@ export function createStabilityLens({ scene, world, field, labelRoot }) {
     return enabled;
   }
 
-  /** Force the visible tint to be complete right now: the shots need a finished lens in one frame. */
+  /** Force the visible tint complete right now: the shots need a finished lens in one frame. */
   function rebuild(cameraPosition) {
     const started = performance.now();
     for (const chunk of visibleChunks(cameraPosition)) ensureChunk(chunk.cx, chunk.cy, chunk.cz, cameraPosition);
@@ -285,14 +280,14 @@ export function createStabilityLens({ scene, world, field, labelRoot }) {
     label.dataset.verdict = stabilityVerdict(value);
   }
 
-  /** Spend a few milliseconds refreshing the tint nearest the camera first, then place the label. */
+  /** Spend a few milliseconds refreshing the tint nearest the camera, then place the label. */
   function update(dt, camera) {
     if (!enabled) return;
     const center = camera.position;
     visibleTimer -= dt;
     if (visibleTimer <= 0 || Math.hypot(center.x - lastCenter.x, center.y - lastCenter.y, center.z - lastCenter.z) > 6) {
       for (const chunk of visibleChunks(center)) {
-        const key = chunkKeyOf(chunk.cx, chunk.cy, chunk.cz);
+        const key = keyOf(chunk.cx, chunk.cy, chunk.cz);
         if (!chunkMeshes.has(key)) dirty.set(key, chunk);
       }
       lastCenter = { x: center.x, y: center.y, z: center.z };
@@ -306,9 +301,8 @@ export function createStabilityLens({ scene, world, field, labelRoot }) {
       );
       const started = performance.now();
       for (const chunk of queue) {
-        const key = chunkKeyOf(chunk.cx, chunk.cy, chunk.cz);
         ensureChunk(chunk.cx, chunk.cy, chunk.cz, center);
-        dirty.delete(key);
+        dirty.delete(keyOf(chunk.cx, chunk.cy, chunk.cz));
         if (performance.now() - started > REBUILD_BUDGET_MS) break;
       }
     }

@@ -1,5 +1,5 @@
-// The player's body in the voxel world: an axis-aligned box that walks, sprints, jumps and falls,
-// with gravity and per-axis collision against solid blocks. Pure simulation: no camera, no DOM.
+// The player's body: an axis-aligned box that walks, sprints, jumps and falls, with gravity and
+// per-axis collision against solid blocks. Pure simulation, no camera and no DOM, so tests can walk.
 
 export const PLAYER_RADIUS = 0.3;
 export const PLAYER_HEIGHT = 1.78;
@@ -11,10 +11,10 @@ export const GRAVITY = 26;
 export const TERMINAL_FALL = 58;
 export const RESPAWN_Y = 1.5;
 
-// A box touching a block exactly is resting on it, not inside it, so shrink the tested box a hair.
+// A box exactly touching a block rests on it rather than being inside it: test a hair smaller.
 const EPSILON = 1e-4;
 
-/** A fresh player standing at a spawn point and facing `yaw` radians. */
+/** A fresh player at a spawn, facing yaw radians with the given pitch. */
 export function createPlayer(spawn, yaw = 0, pitch = 0) {
   return {
     x: spawn.x,
@@ -34,7 +34,7 @@ export function createPlayer(spawn, yaw = 0, pitch = 0) {
   };
 }
 
-/** Put a player back at a spawn point, at rest. */
+/** Put the player back at a spawn, at rest. */
 export function respawnPlayer(player, spawn) {
   player.x = spawn.x;
   player.y = spawn.y;
@@ -47,7 +47,7 @@ export function respawnPlayer(player, spawn) {
   player.miningTarget = null;
 }
 
-/** Whether the player's box overlaps any solid block at this position. */
+/** Would the body at this position overlap any solid block? */
 export function isBlocked(world, x, y, z) {
   const minX = Math.floor(x - PLAYER_RADIUS + EPSILON);
   const maxX = Math.floor(x + PLAYER_RADIUS - EPSILON);
@@ -65,7 +65,7 @@ export function isBlocked(world, x, y, z) {
   return false;
 }
 
-/** Whether a single block cell would overlap the player's box: used to refuse placing on yourself. */
+/** Would one block cell overlap the body? Used to refuse placing a block inside yourself. */
 export function blockOverlapsPlayer(player, x, y, z) {
   return (
     x + 1 > player.x - PLAYER_RADIUS + EPSILON && x < player.x + PLAYER_RADIUS - EPSILON &&
@@ -74,12 +74,12 @@ export function blockOverlapsPlayer(player, x, y, z) {
   );
 }
 
-/** The player's eye position, where the camera sits and rays are cast from. */
+/** Where the camera sits and where rays start. */
 export function eyePosition(player) {
   return { x: player.x, y: player.y + PLAYER_EYE_HEIGHT, z: player.z };
 }
 
-/** The unit direction a yaw and pitch look along (yaw 0 faces -Z, positive pitch looks up). */
+/** Unit look vector for a yaw/pitch pair (yaw 0 faces -Z, positive pitch looks up). */
 export function lookDirection(yaw, pitch) {
   const cosPitch = Math.cos(pitch);
   return { x: -Math.sin(yaw) * cosPitch, y: Math.sin(pitch), z: -Math.cos(yaw) * cosPitch };
@@ -90,7 +90,7 @@ function approach(value, target, maxDelta) {
   return Math.max(value - maxDelta, target);
 }
 
-/** Move along one axis in small steps, stopping at the first collision. */
+/** Move along one axis in small slices, stopping at the first collision. */
 function sweepAxis(player, world, axis, amount) {
   if (amount === 0) return false;
   const steps = Math.max(1, Math.ceil(Math.abs(amount) / 0.05));
@@ -107,9 +107,9 @@ function sweepAxis(player, world, axis, amount) {
 }
 
 /**
- * Advance the player by `dt` seconds. `input` carries forward/strafe in -1..1, plus jump and sprint.
- * Movement is relative to `player.yaw`; gravity always pulls down. Returns what happened, for the
- * caller's landing dust and footstep sounds later on.
+ * Advance the body by `dt` seconds. `input` carries forward/strafe in -1..1 plus jump and sprint;
+ * movement is relative to `player.yaw` and gravity always pulls down. Returns what happened, for
+ * the caller's landing dust and footsteps.
  */
 export function stepPlayer(player, world, input, dt) {
   const forward = Math.max(-1, Math.min(1, input.forward ?? 0));

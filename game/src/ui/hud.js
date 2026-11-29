@@ -1,8 +1,8 @@
-// The in-game screen furniture, drawn with plain DOM over the canvas: crosshair and mining meter,
-// the five-slot hotbar with finite counts, the objective card, the compass, the tremor banner, the
-// hearts and score, the load readout and the lens legend, the interaction prompt, a short tips line
-// that fades after the first minute, and the damage flash. No three.js: the HUD only reads block
-// definitions so its swatches match the world. The four full screens live in ui/screens.js.
+// The in-game furniture, drawn with plain DOM over the canvas: crosshair and mining meter, the
+// five-slot hotbar with finite counts, the objective card, the compass, the tremor banner, hearts,
+// score and finds, the aimed-block readout, the lens legend, interaction prompt, a tips line that
+// fades after the first minute, and the damage flash. No three.js: the HUD only reads block
+// definitions so its swatches match the world. The full screens live in ui/screens.js.
 
 import { PLACEABLE_KINDS, blockKind } from '../sim/blocks.js';
 import { MAX_HEARTS } from '../sim/run.js';
@@ -52,12 +52,11 @@ export function createHud(root) {
   const stabilityText = element('div', 'stability-text', 'Stability —');
   stability.append(stabilityBar, stabilityText);
 
-  // The lens legend: three dots, one sentence, only while the lens is on.
+  // The lens legend: three dots, one caption each, shown only while the lens is on.
   const legend = element('div', 'lens-legend');
   for (const [tone, caption] of [['safe', 'held'], ['watch', 'working'], ['falls', 'will fall']]) {
     const item = element('span', 'legend-item');
-    const dot = element('span', `legend-dot legend-dot-${tone}`);
-    item.append(dot, document.createTextNode(caption));
+    item.append(element('span', `legend-dot legend-dot-${tone}`), document.createTextNode(caption));
     legend.appendChild(item);
   }
 
@@ -90,7 +89,6 @@ export function createHud(root) {
   toast.hidden = true;
 
   const tips = element('div', 'tips', TIPS);
-
   const damageFlash = element('div', 'damage-flash');
 
   const hotbar = element('div', 'hotbar');
@@ -133,6 +131,7 @@ export function createHud(root) {
   );
 
   let slot = 0;
+
   function setSlot(index) {
     slot = index;
     slots.forEach((row, i) => row.button.setAttribute('aria-selected', i === index ? 'true' : 'false'));
@@ -189,7 +188,7 @@ export function createHud(root) {
   function setMiningProgress(progress) {
     const clamped = Math.max(0, Math.min(1, progress));
     miningFill.style.width = `${Math.round(clamped * 100)}%`;
-    // An empty meter is just a stray line under the crosshair; only show it while digging.
+    // An empty meter is a stray line under the crosshair; only show it while digging.
     mining.style.opacity = clamped > 0 ? '1' : '0';
   }
 
@@ -212,7 +211,7 @@ export function createHud(root) {
     tremorBanner.dataset.tone = tone;
   }
 
-  /** A red pulse over the screen when debris connects or a fall bites. */
+  /** A red pulse when debris connects or a fall bites. */
   function flashDamage() {
     damageFlash.classList.remove('is-hit');
     damageFlash.style.opacity = '';
@@ -258,13 +257,12 @@ export function createHud(root) {
     tips.dataset.visible = visible ? 'yes' : 'no';
   }
 
-  /** Show or hide the lens legend and the lens-only chrome. */
+  /** Show or hide the lens legend and lens-only chrome. */
   function setLensActive(active) {
     root.dataset.lens = active ? 'on' : 'off';
   }
 
   let slotHandler = null;
-
   slots.forEach((row, index) => {
     row.button.addEventListener('click', () => slotHandler?.(index));
   });
