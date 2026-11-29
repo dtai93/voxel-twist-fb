@@ -168,7 +168,7 @@ export function createHud(root) {
   const hint = element(
     'div',
     'hint',
-    'Left click mine · Right click place · E interact · 1 – 5 pick · T load lens · Q peek · R restart · M mute',
+    'Left click mine · Right click place · E interact · F proof load · 1 – 7 pick · T lens · Q peek · R restart · M mute',
   );
 
   root.append(

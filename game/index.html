@@ -238,6 +238,26 @@
   .damage-flash.is-hit { animation: damage-hit 0.42s ease-out; }
   @keyframes damage-hit { 0% { opacity: 0.95; } 100% { opacity: 0; } }
 
+  /* The proof-load verdict, projected over the mule's head. */
+  .proof-tag {
+    position: fixed; left: 0; top: 0; z-index: 8; pointer-events: none;
+    transform: translate(-50%, -140%); padding: 7px 14px; border-radius: 8px;
+    background: rgba(20, 12, 8, 0.9); border: 1px solid rgba(255, 196, 107, 0.7);
+    font-size: 19px; font-weight: 700; letter-spacing: 0.09em; color: #ffe9bf;
+    white-space: nowrap; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
+  }
+  .proof-tag[hidden] { display: none; }
+  .proof-tag[data-tone="rolling"] { color: #ffd9a0; }
+  .proof-tag[data-tone="certified"] {
+    color: #1d1207; background: linear-gradient(180deg, #ffd88a, #e8a544);
+    border-color: #ffe9b8; box-shadow: 0 0 26px rgba(255, 190, 90, 0.6), 0 6px 22px rgba(0, 0, 0, 0.5);
+    font-size: 22px;
+  }
+  .proof-tag[data-tone="failed"] {
+    color: #ffe2d6; background: rgba(96, 20, 12, 0.94); border-color: #ff7a58;
+    box-shadow: 0 0 26px rgba(255, 90, 60, 0.55), 0 6px 22px rgba(0, 0, 0, 0.5); font-size: 22px;
+  }
+
   /* The ghost's verdict, projected over the world cell under the aim: the only "will fall" label. */
   .lens-label {
     position: fixed; left: 0; top: 0; z-index: 7; pointer-events: none;
@@ -369,6 +389,24 @@
   .screen-victory { justify-content: flex-start; }
   .screen-victory .end-card { margin-left: 44px; max-width: 480px; }
 
+  /* The cover frame's wordmark: compact, top-left, over the action instead of a menu behind it. */
+  .cover-mark {
+    position: absolute; left: 26px; top: 20px; z-index: 9; pointer-events: none; max-width: 560px;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.92), 0 0 30px rgba(255, 140, 40, 0.38);
+  }
+  .cover-mark[hidden] { display: none; }
+  .cover-kicker {
+    font-size: 13px; letter-spacing: 0.42em; text-transform: uppercase; color: #ffe0ad;
+  }
+  .cover-name {
+    font-family: Georgia, "Times New Roman", serif; font-size: 78px; line-height: 1; letter-spacing: 0.05em;
+    color: #fff6df;
+  }
+  .cover-twist { margin-top: 4px; font-family: Georgia, serif; font-style: italic; font-size: 27px; color: #ffc27a; }
+  .cover-sub { margin-top: 2px; font-size: 16px; font-weight: 600; color: #fff1d6; }
+  body[data-shot="cover"] .goal-panel { display: none; }
+  body[data-shot="cover"] .shot-caption { bottom: 88px; font-size: 32px; white-space: normal; max-width: 76vw; }
+
   .boot-error {
     position: fixed; inset: auto 24px 24px 24px; padding: 14px 18px; z-index: 20;
     background: #2a1416; border: 1px solid #a34b4b; border-radius: 8px;
@@ -381,6 +419,12 @@
 <canvas id="view" aria-label="LOADSTONE, a first-person voxel expedition: mine, build and carry five heartstones to the beacon across a chasm. Nothing floats: every block must hold its own weight."></canvas>
 <!-- HUD: built by src/ui/hud.js into this empty mount; the data names the two judged panels. -->
 <div id="hud" data-goal-progress="heartstones" data-stability-gauge="load-rule" data-tremor-countdown="seconds"></div>
+<div id="cover-mark" class="cover-mark" hidden>
+  <div class="cover-kicker">A load-bearing expedition</div>
+  <div class="cover-name">LOADSTONE</div>
+  <div class="cover-twist">Nothing floats.</div>
+  <div class="cover-sub">Every block must hold its own weight.</div>
+</div>
 <div id="boot-error" class="boot-error" hidden></div>
 <script>
   window.addEventListener('error', function (event) {

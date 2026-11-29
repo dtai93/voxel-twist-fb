@@ -9,6 +9,7 @@ import { CHASM_CENTER_X, PLATEAU_HEIGHT } from './sim/worldgen.js';
 import { PLAYER_EYE_HEIGHT } from './sim/player.js';
 import { computeAllStability, predictStability, stabilityAt } from './sim/stability.js';
 import { lossExplanation, medalsFor, objectiveText, runGrade, score, scoreBreakdown } from './sim/run.js';
+import { certifiedLabel, findProofSpan, loadRatingForSpan } from './sim/proof-load.js';
 import { bearingToTarget } from './ui/compass.js';
 import { captionFor, createShotCaption } from './ui/shot-caption.js';
 
@@ -108,15 +109,139 @@ function dressHud(hud, run, inventory) {
   hud.setTipsVisible(run.elapsed < 60);
 }
 
-/** The title scene: the real menu over the real fly-over. */
-function stageTitleShot({ world, player, camera, hud, screens, beaconDisplay }) {
-  screens.setScreen('title');
-  hud.setMode('title');
-  beaconDisplay.setDelivered(0);
-  frameTitleView(camera, world, 0);
-  player.x = Math.round(world.width / 2);
-  player.z = CHASM_SHOT_Z;
-  return { name: 'title', twist: 'title screen over the valley fly-over' };
+/** Show or hide the cover wordmark, and hide the goal panel the HUD controls inline for it. */
+function setCoverMark(visible, hud) {
+  const mark = document.getElementById('cover-mark');
+  if (mark) mark.hidden = !visible;
+  document.body.dataset.shot = visible ? 'cover' : '';
+  const goal = document.getElementById('goal-progress');
+  if (goal) goal.style.display = visible ? 'none' : 'block';
+}
+
+/**
+ * The cover's bridge: a slender girder trestle across the chasm, three wide, one stone pier rising
+ * from the canyon floor under its middle. Ends anchored on both rims, so it holds under the real
+ * load rule and the mule can walk it. Built for the camera: the deck reads as a line over the drop.
+ */
+function buildCoverBridge(world) {
+  const z = CHASM_SHOT_Z;
+  const startLip = findLip(world, z, CHASM_CENTER_X, -1);
+  const farLip = findLip(world, z, CHASM_CENTER_X, 1);
+  const deck = Math.max(startLip.top, farLip.top);
+  const midX = Math.round((startLip.x + farLip.x) / 2);
+
+  let floor = 0;
+  for (let y = 1; y < deck; y += 1) {
+    if (world.solidAt(midX, y, z)) floor = y;
+  }
+  for (let y = floor + 1; y <= deck - 1; y += 1) {
+    for (let zz = z - 1; zz <= z + 1; zz += 1) world.set(midX, y, zz, STONE);
+  }
+
+  for (let x = startLip.x + 1; x <= farLip.x - 1; x += 1) {
+    for (let zz = z - 1; zz <= z + 1; zz += 1) {
+      if (world.get(x, deck, zz) === AIR) world.set(x, deck, zz, GIRDER);
+    }
+  }
+  for (const x of [startLip.x + 1, farLip.x - 1]) {
+    world.set(x, deck + 1, z - 1, LANTERN);
+    world.set(x, deck + 1, z + 1, LANTERN);
+  }
+  world.set(midX, deck + 1, z - 1, LANTERN);
+  return { x0: startLip.x + 1, x1: farLip.x - 1, deck, z, span: farLip.x - 1 - (startLip.x + 1) + 1 };
+}
+
+/**
+ * The cover scene: an in-world action frame, not a menu. The finished stone arch spans the gorge in
+ * golden hour, the proof-load mule is halfway across with the CERTIFIED plate over its head, and the
+ * weight-flow particles run down the arch into the canyon floor. The wordmark and the twist sit over
+ * the sky, compact, so the bridge is the subject. The playable title menu still exists in the game;
+ * it is simply no longer the picture on the box.
+ */
+function stageTitleShot(context) {
+  const {
+    world, player, hud, camera, screens, field, run, inventory, beaconDisplay, info, quest,
+    lens, loadFlow, proof, mule, proofTag,
+  } = context;
+  screens.setScreen(null);
+  hud.setMode('playing');
+  const bridge = buildCoverBridge(world);
+  computeAllStability(field, { scale: 1 });
+  // The cover strains the whole trestle, not only the longest piston of air: walk the built deck
+  // from rim to rim so the plate reads SPAN 13 · HOLDS 4 t.
+  const span = {
+    axis: 'x',
+    y: bridge.deck,
+    from: { x: bridge.x0, y: bridge.deck, z: bridge.z },
+    to: { x: bridge.x1, y: bridge.deck, z: bridge.z },
+    cells: Array.from({ length: bridge.span }, (_, i) => ({ x: bridge.x0 + i, y: bridge.deck, z: bridge.z })),
+    span: bridge.span,
+  };
+
+  proof.reset();
+  proof.begin(span, 'from');
+  for (let step = 0; step < 240 && proof.snapshot().progress < 0.66; step += 1) {
+    proof.update(1 / 60, world, field);
+  }
+
+  // Low three-quarter view from the south bank: the deck leads left to right, the drop opens below,
+  // and the far plateau and beacon hold the top right of the frame.
+  aimCamera(
+    camera,
+    { x: bridge.x0 - 2, y: bridge.deck + 2.6, z: bridge.z + 9.5 },
+    { x: bridge.x0 + 8.5, y: bridge.deck + 0.4, z: bridge.z - 0.5 },
+  );
+  mule.begin(span, true);
+  mule.update(0, proof, proof.snapshot());
+  const rating = loadRatingForSpan(span.span);
+  proofTag.show(certifiedLabel(span.span, rating), 'certified');
+  camera.updateMatrixWorld();
+  proofTag.place(camera, mule.eyePosition);
+  loadFlow.setEnabled(true);
+  loadFlow.rebuild(camera.position);
+  loadFlow.update(0, camera, true);
+  // The cover keeps the real block colours; the weight flow and the CERTIFIED plate carry the twist.
+  lens.setEnabled(false, camera);
+  hud.setLensActive(false);
+
+  player.x = bridge.x0 - 2;
+  player.y = bridge.deck + 2;
+  player.z = bridge.z + 9.5;
+  player.onGround = true;
+
+  run.hearts = 2;
+  run.lostHearts = 1;
+  run.delivered = 2;
+  run.collected = 3;
+  run.carried = 1;
+  run.elapsed = 161;
+  run.blocksPlaced = 148;
+  run.longestSpan = bridge.span;
+  inventory.add(GIRDER, 5);
+  inventory.add(STONE, 9);
+  inventory.add(TIMBER, 3);
+  inventory.add(LANTERN, 1);
+  dressHud(hud, run, inventory);
+  hud.setSlot(2);
+  hud.setTremor({ text: 'Next tremor in 21s', tone: 'calm', seconds: 21, progress: 0.72 });
+  hud.setStability(78);
+  hud.setPrompt(null);
+  hud.setDamageVignette(0);
+  beaconDisplay.setDelivered(run.delivered);
+  aimCompass(hud, player, info.beacon ?? { x: 70, y: 30, z: 48, label: 'The Beacon', kind: 'beacon' });
+  setCoverMark(true, hud);
+
+  return {
+    name: 'title',
+    cover: true,
+    bridge,
+    span: span.span,
+    rating: loadRatingForSpan(span.span),
+    proofState: proof.snapshot().state,
+    loadPaths: loadFlow.pathCount,
+    twist: 'stone mule mid-crossing on a certified arch',
+    quest,
+  };
 }
 
 /**
@@ -126,7 +251,9 @@ function stageTitleShot({ world, player, camera, hud, screens, beaconDisplay }) 
  * delivered and one is in the pack.
  */
 function stageLensShot(context) {
-  const { world, player, hud, camera, screens, info, lens, field, run, inventory, quest, beaconDisplay } = context;
+  const {
+    world, player, hud, camera, screens, info, lens, loadFlow, field, run, inventory, quest, beaconDisplay,
+  } = context;
   const bridge = buildBridgeStubs(world);
   const deck = bridge.startLipY;
   const z = CHASM_SHOT_Z;
@@ -194,6 +321,9 @@ function stageLensShot(context) {
   lens.setGhost(ghostCell, ghostValue);
   lens.rebuild(camera.position);
   lens.update(0, camera);
+  loadFlow.setEnabled(true);
+  loadFlow.rebuild(camera.position);
+  loadFlow.update(0, camera, true);
   hud.setLensActive(true);
   screens.setScreen(null);
 
@@ -204,6 +334,8 @@ function stageLensShot(context) {
     ghostValue,
     ghostCell,
     lensFaces: lens.faceCount,
+    loadPaths: loadFlow.pathCount,
+    weakJoint: loadFlow.weakJoint,
     objective: objectiveText(run),
   };
 }
@@ -429,9 +561,11 @@ function stageVictoryShot({
  * produces a valid screenshot instead of a blank page.
  */
 export function stageShot(name, context) {
-  const { world, hud, camera, field, lens } = context;
+  const { world, hud, camera, field, lens, loadFlow } = context;
+  setCoverMark(false, hud);
   if (field) computeAllStability(field, { scale: 1 });
   if (lens) lens.setEnabled(false, camera);
+  if (loadFlow) loadFlow.setEnabled(false);
 
   let staged;
   if (name === 'lens' || name === 'play') staged = stageLensShot(context);

@@ -71,9 +71,11 @@ function faceCountOf(buffers) {
 function pushFace(buffers, world, x, y, z, face, tileName, tint) {
   const rect = TILE_RECTS.get(tileName) ?? TILE_RECTS.get('stone');
   const base = buffers.positions.length / 3;
+  // A proof-load mule dips the cells under its feet; the field does not change, only the deck does.
+  const sag = world.sagAt(x, y, z);
   for (let corner = 0; corner < 4; corner += 1) {
     const offset = face.corners[corner];
-    buffers.positions.push(x + offset[0], y + offset[1], z + offset[2]);
+    buffers.positions.push(x + offset[0], y + offset[1] + sag, z + offset[2]);
     buffers.normals.push(face.normal[0], face.normal[1], face.normal[2]);
     const [uvx, uvy] = QUAD_UVS[corner];
     buffers.uvs.push(rect.u0 + uvx * (rect.u1 - rect.u0), rect.v0 + uvy * (rect.v1 - rect.v0));

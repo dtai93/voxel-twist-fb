@@ -42,6 +42,7 @@ import {
   runGrade,
   score,
   scoreBreakdown,
+  certifyProofLoad,
   setCheckpoint,
   tickRun,
 } from './sim/run.js';
@@ -64,6 +65,10 @@ import { createRenderScene, SUN_DIRECTION } from './render/scene.js';
 import { createChunkMeshManager } from './render/chunk-mesher.js';
 import { createEffects } from './render/effects.js';
 import { createStabilityLens } from './render/stability-lens.js';
+import { createLoadPathFlow } from './render/load-path-flow.js';
+import { createProofMule } from './render/proof-load-cart.js';
+import { createProofLoad, findProofSpan, spanEndNearPlayer } from './sim/proof-load.js';
+import { createProofTag } from './ui/proof-tag.js';
 import { createBeaconDisplay } from './render/beacon.js';
 import { createAtmosphere } from './render/atmosphere.js';
 import { createHud } from './ui/hud.js';
@@ -114,6 +119,14 @@ hud.setSoundMuted(false);
 const effects = createEffects({ scene: view.scene });
 const atmosphere = createAtmosphere({ scene: view.scene, world, sunDirection: SUN_DIRECTION });
 const lens = createStabilityLens({ scene: view.scene, world, field, labelRoot: hudRoot });
+const loadFlow = createLoadPathFlow({ scene: view.scene, world, field });
+const proof = createProofLoad();
+const mule = createProofMule({ scene: view.scene });
+const proofTag = createProofTag(hudRoot);
+const saggedCells = new Map();
+let lastProofState = 'idle';
+let proofTipClock = 0;
+let proofHinted = false;
 const collapse = createCollapseSystem({ world, field, seed, onEvent: handleCollapseEvent });
 const beaconDisplay = createBeaconDisplay({ scene: view.scene, beacon: info.beacon });
 let tremors = createTremorSchedule();
@@ -162,7 +175,88 @@ const controls = createControls(canvas, {
     syncLens(controls.isPeeking());
   },
   onInteract: () => interact(),
+  onProofLoad: () => sendProofLoad(),
 });
+
+/** Dip the three deck cells under the mule and lift them again as it moves on. */
+function applyProofSag() {
+  const loaded = proof.loadedCells();
+  const keep = new Set();
+  for (const cell of loaded) {
+    keep.add(`${cell.x},${cell.y},${cell.z}`);
+    world.setSag(cell.x, cell.y, cell.z, -0.15 * cell.weight);
+  }
+  for (const [key, cell] of saggedCells) {
+    if (keep.has(key)) continue;
+    world.setSag(cell.x, cell.y, cell.z, 0);
+    saggedCells.delete(key);
+  }
+  for (const cell of loaded) saggedCells.set(`${cell.x},${cell.y},${cell.z}`, cell);
+}
+
+function clearProofSag() {
+  for (const cell of saggedCells.values()) world.setSag(cell.x, cell.y, cell.z, 0);
+  saggedCells.clear();
+}
+
+/** F: send the stone mule across the longest deck the player has built. */
+function sendProofLoad() {
+  if (phase !== 'playing') return;
+  const span = findProofSpan(world);
+  const end = spanEndNearPlayer(span, player);
+  if (!span || !end) {
+    hud.showToast('Stand at the end of a bridge deck to send the proof-load mule.', 'warn');
+    return;
+  }
+  const started = proof.begin(span, end.end);
+  mule.begin(span, started.forward);
+  proofTag.show(started.label, 'rolling');
+  lastProofState = 'rolling';
+  sound.click();
+}
+
+/** Advance the mule, its tag and the deck's sag; bank a stamp when it certifies. */
+function updateProof(dt) {
+  const snap = proof.snapshot();
+  if (snap.state === 'idle' || snap.state === 'none') {
+    proofTag.hide();
+    mule.hide();
+    return;
+  }
+  const next = proof.update(dt, world, field);
+  mule.update(dt, proof, next);
+  applyProofSag();
+
+  const tone = next.state === 'certified' ? 'certified' : next.state === 'failed' ? 'failed' : 'rolling';
+  proofTag.show(next.label, tone);
+  proofTag.place(view.camera, mule.eyePosition);
+
+  if (next.state !== lastProofState) {
+    if (next.state === 'certified') {
+      const gained = certifyProofLoad(run, next.span, next.rating);
+      sound.deliver(3);
+      hud.showToast(`CERTIFIED — span ${next.span}, holds ${next.rating} t (+${gained}).`, 'good');
+      hud.setFinds(run.delivered, run.carried);
+    } else if (next.state === 'failed') {
+      sound.crash();
+      hud.showToast('The deck gave way under the mule. Add a pier and try again.', 'warn');
+    }
+    lastProofState = next.state;
+  }
+}
+
+/** Offer the proof load once, when the player first stands at the end of their own bridge. */
+function offerProofLoad(dt) {
+  if (proofHinted) return;
+  proofTipClock -= dt;
+  if (proofTipClock > 0) return;
+  proofTipClock = 0.7;
+  if (proof.state === 'rolling') return;
+  const span = findProofSpan(world);
+  if (!span || !spanEndNearPlayer(span, player)) return;
+  proofHinted = true;
+  hud.showToast(`Press F · send the stone mule across your span of ${span.span}.`, 'info');
+}
 
 screens.onPlay(() => {
   startRun();
@@ -237,6 +331,7 @@ function setPhase(next) {
   if (next !== 'playing') {
     hud.setLensActive(false);
     lens.setEnabled(false, view.camera);
+    loadFlow.setEnabled(false);
     controls.mouse.mine = false;
     controls.mouse.place = false;
     miningKey = null;
@@ -286,6 +381,13 @@ function restartRun() {
   beaconDisplay.setDelivered(0);
   collapse.reset();
   lens.setEnabled(false, view.camera);
+  loadFlow.setEnabled(false);
+  proof.reset();
+  mule.hide();
+  proofTag.hide();
+  clearProofSag();
+  lastProofState = 'idle';
+  proofHinted = false;
   lens.invalidateAll();
   lensPinned = false;
   hud.setLensActive(false);
@@ -670,9 +772,14 @@ function frame(now) {
     controls.takeLook();
   }
 
+  if (phase === 'playing') {
+    updateProof(dt);
+    offerProofLoad(dt);
+  }
   chunks.update(world.takeDirtyChunks());
   effects.update(phase === 'playing' ? dt : 0, collapse.debris);
   lens.update(phase === 'playing' ? dt : 0, view.camera);
+  loadFlow.update(dt, view.camera, lens.isEnabled());
   beaconDisplay.update(dt);
   atmosphere.update(dt);
   sound.update(dt);
@@ -698,6 +805,11 @@ window.__loadstone = {
   collapse,
   tremors: () => tremors,
   lens,
+  loadFlow,
+  proof,
+  mule,
+  proofTag,
+  sendProofLoad: () => sendProofLoad(),
   effects,
   beaconDisplay,
   get phase() { return phase; },
@@ -721,6 +833,11 @@ if (shotName) {
     render: () => view.render(),
     field,
     lens,
+    loadFlow,
+    proof,
+    mule,
+    proofTag,
+    runProof: (dt) => updateProof(dt),
     collapse,
     effects,
     tremors,

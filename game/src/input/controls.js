@@ -13,7 +13,8 @@ const MOVE_KEYS = new Set([
 
 /**
  * Wire the DOM listeners once and return the state object the loop reads. `onSlot` fires when a
- * hotbar index is chosen with a digit, `onSlotStep` for the wheel, `onToggleLens` for T.
+ * hotbar index is chosen with a digit, `onSlotStep` for the wheel, `onToggleLens` for T,
+ * `onProofLoad` for F.
  */
 export function createControls(canvas, {
   onSlot = () => {},
@@ -21,6 +22,7 @@ export function createControls(canvas, {
   onLockChange = () => {},
   onToggleLens = () => {},
   onInteract = () => {},
+  onProofLoad = () => {},
   onLockRefused = () => {},
 } = {}) {
   const held = new Set();
@@ -50,9 +52,10 @@ export function createControls(canvas, {
     if (event.code === 'KeyR') restartRequested = true;
     if (event.code === 'KeyT') onToggleLens();
     if (event.code === 'KeyE') onInteract();
+    if (event.code === 'KeyF') onProofLoad();
     if (event.code.startsWith('Digit')) {
       const index = Number.parseInt(event.code.slice(5), 10) - 1;
-      if (index >= 0 && index < 6) {
+      if (index >= 0 && index < 9) {
         pendingSlot = index;
         onSlot(index);
       }

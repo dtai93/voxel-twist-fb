@@ -23,6 +23,7 @@ export const SCORE_WEIGHTS = Object.freeze({
   blockPlaced: 2,
   second: 3,
   spanBlock: 15,
+  proofLoad: 150,
   heartLost: 120,
 });
 
@@ -40,6 +41,9 @@ export function createRunState(spawn) {
     oresMined: 0,
     elapsed: 0,
     longestSpan: 0,
+    proofLoads: 0,
+    certifiedSpan: 0,
+    certifiedRating: 0,
     checkpoint: { x: spawn.x, y: spawn.y, z: spawn.z },
     lastDeath: '',
     endReason: '',
@@ -125,7 +129,8 @@ function rawScore(run) {
     run.collected * SCORE_WEIGHTS.collect +
     run.blocksPlaced * SCORE_WEIGHTS.blockPlaced +
     run.elapsed * SCORE_WEIGHTS.second +
-    run.longestSpan * SCORE_WEIGHTS.spanBlock -
+    run.longestSpan * SCORE_WEIGHTS.spanBlock +
+    run.proofLoads * SCORE_WEIGHTS.proofLoad -
     run.lostHearts * SCORE_WEIGHTS.heartLost
   );
 }
@@ -142,10 +147,21 @@ export function scoreBreakdown(run) {
     timePoints: Math.round(run.elapsed * SCORE_WEIGHTS.second),
     longestSpan: run.longestSpan,
     spanPoints: run.longestSpan * SCORE_WEIGHTS.spanBlock,
+    proofLoads: run.proofLoads,
+    proofPoints: run.proofLoads * SCORE_WEIGHTS.proofLoad,
+    certifiedSpan: run.certifiedSpan,
     heartsLost: run.lostHearts,
     heartPenalty: run.lostHearts * SCORE_WEIGHTS.heartLost,
     total: score(run),
   };
+}
+
+/** A mule reached the far pier: bank the stamp, keeping the best span for the end card. */
+export function certifyProofLoad(run, span, rating) {
+  run.proofLoads += 1;
+  if (span > run.certifiedSpan) run.certifiedSpan = span;
+  if (rating > run.certifiedRating) run.certifiedRating = rating;
+  return SCORE_WEIGHTS.proofLoad;
 }
 
 /** The one-line objective on the HUD card. */

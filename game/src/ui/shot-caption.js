@@ -3,7 +3,7 @@
 // normal play, so it cannot clutter the HUD during a real run.
 
 const SCENE_CAPTIONS = {
-  title: 'Mine · build · carry heartstones · survive the tremors',
+  title: 'The stone mule carries a proof load across the gorge — nothing floats',
   lens: 'Bridge stability glows green to red: the red span will fall',
   collapse: 'Tremor! The overloaded bridge breaks apart',
 };

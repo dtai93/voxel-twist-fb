@@ -31,6 +31,9 @@ export function createWorld(seed) {
   // 1 where the cell still holds generated rock. Natural terrain acts as one cast mass under load;
   // anything the player lays follows the strict span budgets instead.
   const natural = new Uint8Array(data.length);
+  // Visual dip under a proof-load mule, in blocks (0 to -0.18). Never read by the load field: this
+  // is the deck's response to cargo, not a change in what holds it up.
+  const sag = new Float32Array(data.length);
   const dirty = new Set();
   const info = { seed, spawn: { x: 24, y: 32, z: 48 }, beacon: null, chasm: null };
 
@@ -69,6 +72,7 @@ export function createWorld(seed) {
     if (data[at] === id) return true;
     data[at] = id;
     natural[at] = 0;
+    sag[at] = 0;
     markDirtyNear(x, y, z);
     return true;
   }
@@ -88,6 +92,22 @@ export function createWorld(seed) {
   }
 
   /** Queue every chunk: the first build, or a wholesale edit. */
+  /** How far this cell's mesh is dipped by a proof load. */
+  function sagAt(x, y, z) {
+    if (!inBounds(x, y, z)) return 0;
+    return sag[indexOf(x, y, z)];
+  }
+
+  /** Dip or lift a cell's mesh a little; queues a rebuild only when the amount actually moves. */
+  function setSag(x, y, z, amount) {
+    if (!inBounds(x, y, z)) return;
+    const at = indexOf(x, y, z);
+    const next = Math.max(-0.18, Math.min(0, amount));
+    if (Math.abs(sag[at] - next) < 0.004) return;
+    sag[at] = next;
+    markDirtyNear(x, y, z);
+  }
+
   function markAllDirty() {
     for (let cy = 0; cy < CHUNKS_Y; cy += 1) {
       for (let cz = 0; cz < CHUNKS_Z; cz += 1) {
@@ -130,6 +150,8 @@ export function createWorld(seed) {
     set,
     setRaw,
     naturalAt,
+    sagAt,
+    setSag,
     inBounds,
     indexOf,
     markAllDirty,
