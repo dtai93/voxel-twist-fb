@@ -15,7 +15,7 @@ const CHUNK = 16;
 const REBUILD_BUDGET_MS = 6;
 const VISIBLE_REFRESH_SECONDS = 0.4;
 /** Lift the tint quad off its block face so the surface can never win the depth test. */
-const TINT_LIFT = 0.012;
+const TINT_LIFT = 0.055;
 
 /** The six block faces as quads, counter-clockwise seen from outside. */
 const FACES = [
@@ -31,11 +31,11 @@ const FACES = [
 export function stabilityColor(value) {
   const t = Math.max(0, Math.min(1, value / 100));
   const stops = [
-    [0.0, [0.62, 0.02, 0.0]],
-    [0.2, [0.68, 0.14, 0.0]],
-    [0.45, [0.62, 0.4, 0.0]],
-    [0.68, [0.28, 0.55, 0.02]],
-    [1.0, [0.02, 0.46, 0.08]],
+    [0.0, [1.0, 0.04, 0.01]],
+    [0.2, [1.0, 0.2, 0.01]],
+    [0.45, [0.95, 0.55, 0.01]],
+    [0.68, [0.32, 0.8, 0.02]],
+    [1.0, [0.02, 0.62, 0.1]],
   ];
   for (let i = 1; i < stops.length; i += 1) {
     if (t <= stops[i][0]) {
@@ -51,7 +51,7 @@ export function stabilityColor(value) {
 /** A held block is a faint breath of green; a failing one is a red warning you cannot miss. */
 function stabilityAlpha(value) {
   const t = Math.max(0, Math.min(1, value / 100));
-  return 0.5 + 0.46 * Math.pow(1 - t, 2.4);
+  return 0.24 + 0.5 * Math.pow(1 - t, 2.2);
 }
 
 /**
@@ -64,11 +64,15 @@ export function createStabilityLens({ scene, world, field, labelRoot }) {
   group.visible = false;
   scene.add(group);
 
+  // An additive instrument glow: the tint brightens the block instead of washing it out, so a green
+  // "held" span stays green and a red "falling" one burns even in direct golden sunlight.
   const material = new THREE.MeshBasicMaterial({
     vertexColors: true,
     transparent: true,
     opacity: 1,
     depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
