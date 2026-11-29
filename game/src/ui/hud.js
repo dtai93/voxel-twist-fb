@@ -118,6 +118,8 @@ export function createHud(root) {
 
   const crosshair = element('div', 'crosshair');
   crosshair.appendChild(element('div', 'crosshair-dot'));
+  const aimTip = element('div', 'aim-tip');
+  aimTip.hidden = true;
 
   const mining = element('div', 'mining-meter');
   const miningFill = element('span');
@@ -159,11 +161,14 @@ export function createHud(root) {
     const count = element('span', 'slot-count', '0');
     const name = element('span', 'slot-name', kind.name);
     const key = element('span', 'slot-key', String(index + 1));
-    button.append(key, swatch, count, name);
+    // The material's max span, in the game's own shorthand: a girder reads as 12 across air.
+    const span = element('span', 'slot-span', `↔ ${kind.span}`);
+    button.append(key, swatch, count, span, name);
     hotbar.appendChild(button);
     return { button, count, name };
   });
 
+  const expeditionTag = element('div', 'expedition-tag', '');
   const soundChip = element('div', 'sound-chip', 'SOUND ON (M)');
   const hint = element(
     'div',
@@ -177,8 +182,10 @@ export function createHud(root) {
     twistPanel,
     objective,
     crosshair,
+    aimTip,
     mining,
     statRow,
+    expeditionTag,
     prompt,
     toast,
     tips,
@@ -289,6 +296,22 @@ export function createHud(root) {
       : 'Holds';
   }
 
+  /** The generated name of this valley, small at the top of the screen. */
+  function setExpedition(text) {
+    expeditionTag.textContent = text;
+    expeditionTag.hidden = !text;
+  }
+
+  /** A short line under the crosshair: material, span budget and the target's current stress. */
+  function setAimTooltip(text) {
+    if (!text) {
+      aimTip.hidden = true;
+      return;
+    }
+    aimTip.textContent = text;
+    aimTip.hidden = false;
+  }
+
   /** The tremor line and its bar: countdown before, remaining time during. */
   function setTremor({ text, tone, seconds = 0, progress = 0 }) {
     tremorBanner.textContent = text;
@@ -376,6 +399,8 @@ export function createHud(root) {
     setInventory,
     setMiningProgress,
     setStability,
+    setExpedition,
+    setAimTooltip,
     setTremor,
     flashDamage,
     setDamageVignette,

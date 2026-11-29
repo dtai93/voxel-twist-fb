@@ -124,6 +124,47 @@ export function createAtmosphere({ scene, world, sunDirection }) {
   fireflies.frustumCulled = false;
   scene.add(fireflies);
 
+  // ---- Crepuscular shafts: soft warm beams fanning down from the sun, kept inside the existing
+  // green-gold palette. Sprites always face the camera, so a shaft reads at any angle, and the whole
+  // fan is built once and never updated.
+  const shaftCanvas = document.createElement('canvas');
+  shaftCanvas.width = 64;
+  shaftCanvas.height = 256;
+  const shaftCtx = shaftCanvas.getContext('2d');
+  const shaftGradient = shaftCtx.createLinearGradient(0, 0, 0, 256);
+  shaftGradient.addColorStop(0, 'rgba(255,236,190,0.9)');
+  shaftGradient.addColorStop(0.45, 'rgba(255,196,120,0.34)');
+  shaftGradient.addColorStop(1, 'rgba(255,180,100,0)');
+  shaftCtx.fillStyle = shaftGradient;
+  shaftCtx.fillRect(0, 0, 64, 256);
+  const shaftTexture = new THREE.CanvasTexture(shaftCanvas);
+  shaftTexture.colorSpace = THREE.SRGBColorSpace;
+  const shaftGroup = new THREE.Group();
+  shaftGroup.name = 'sun-shafts';
+  const sun = new THREE.Vector3(sunDirection?.x ?? 0.6, sunDirection?.y ?? 0.35, sunDirection?.z ?? -0.4).normalize();
+  const shaftOrigin = new THREE.Vector3(centerX, 0, centerZ).addScaledVector(sun, 175);
+  for (let i = 0; i < 7; i += 1) {
+    const material = new THREE.SpriteMaterial({
+      map: shaftTexture,
+      color: i % 2 === 0 ? 0xffe2a8 : 0xffc98c,
+      transparent: true,
+      opacity: 0.07 + hash(i, 31) * 0.05,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+    });
+    const shaft = new THREE.Sprite(material);
+    shaft.position.set(
+      shaftOrigin.x + (i - 3) * 17 + (hash(i, 3) - 0.5) * 10,
+      shaftOrigin.y - 30 + (hash(i, 7) - 0.5) * 26,
+      shaftOrigin.z + (hash(i, 11) - 0.5) * 18,
+    );
+    shaft.scale.set(10 + hash(i, 13) * 20, 250 + hash(i, 17) * 120, 1);
+    shaft.material.rotation = (hash(i, 19) - 0.5) * 0.3;
+    shaftGroup.add(shaft);
+  }
+  scene.add(shaftGroup);
+
   let clock = 0;
 
   /** Advance clouds, dust and fireflies. Positions are written into the same typed arrays. */
@@ -177,6 +218,7 @@ export function createAtmosphere({ scene, world, sunDirection }) {
     clouds,
     dust,
     fireflies,
+    sunShafts: shaftGroup,
     center: { x: centerX, y: 0, z: centerZ },
   };
 }

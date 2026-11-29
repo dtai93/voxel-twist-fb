@@ -445,6 +445,9 @@ function stageGameOverShot({ world, player, hud, camera, screens, run, inventory
     collected: run.collected,
     grade: runGrade(final),
     medals: medalsFor(run),
+    longestSpan: run.longestSpan,
+    certifiedSpan: 13,
+    beaconLine: 'The Beacon: “A load with no path is only a falling stone.”',
   });
   screens.setScreen('gameover');
 

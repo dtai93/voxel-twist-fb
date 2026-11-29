@@ -18,6 +18,10 @@ export const BARK = 11;
 export const HEARTSTONE = 12;
 export const FORGE = 13;
 export const FLAG = 14;
+/** A crown stone: seated between two stones, it locks the arch around it. */
+export const KEYSTONE = 15;
+/** Temporary timber falsework: it holds for twenty seconds, then drops away. */
+export const SCAFFOLD = 16;
 
 /**
  * One record per block id, in id order.
@@ -42,10 +46,12 @@ export const BLOCK_KINDS = [
   { id: HEARTSTONE, key: 'heartstone', name: 'Heartstone', color: '#ff9a5c', hardness: Infinity, mass: 300, span: 2, solid: true, opaque: true, glow: true, tiles: { top: 'heartstone', side: 'heartstone', bottom: 'heartstone' } },
   { id: FORGE, key: 'forge', name: 'Forge', color: '#8a5a3a', hardness: 2.4, mass: 3600, span: 2, solid: true, opaque: true, glow: false, tiles: { top: 'forge_top', side: 'forge', bottom: 'forge' } },
   { id: FLAG, key: 'flag', name: 'Wayflag', color: '#f0b45a', hardness: 0.4, mass: 220, span: 2, solid: true, opaque: true, glow: true, tiles: { top: 'flag_top', side: 'flag', bottom: 'flag' } },
+  { id: KEYSTONE, key: 'keystone', name: 'Keystone', color: '#e0ba5e', hardness: 1.4, mass: 1800, span: 3, solid: true, opaque: true, glow: false, tiles: { top: 'keystone', side: 'keystone', bottom: 'keystone' } },
+  { id: SCAFFOLD, key: 'scaffold', name: 'Scaffold', color: '#c99a5a', hardness: 0.3, mass: 300, span: 5, solid: true, opaque: true, glow: false, temporary: 20, tiles: { top: 'scaffold', side: 'scaffold', bottom: 'scaffold' } },
 ];
 
 /** Hotbar order. Five kinds only: this run is about load, not recipes. Flags mark checkpoints. */
-export const PLACEABLE_KINDS = [STONE, TIMBER, GIRDER, FLAG, LANTERN];
+export const PLACEABLE_KINDS = [STONE, TIMBER, GIRDER, KEYSTONE, SCAFFOLD, FLAG, LANTERN];
 
 /** The station that trades ember ore for girders. */
 export const FORGE_KIND = FORGE;

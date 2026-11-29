@@ -11,7 +11,7 @@
 // tests), recomputeStability (a local fixpoint seeded from an edit) and predictStability (the ghost
 // preview). Pure JavaScript: the Node tests drive it without a browser.
 
-import { AIR, BARK, BEDROCK, DIRT, FLAG, FORGE, GIRDER, GLASS, GRASS, HEARTSTONE, LANTERN, LEAF, ORE, STONE, TIMBER } from './blocks.js';
+import { AIR, BARK, BEDROCK, DIRT, FLAG, FORGE, GIRDER, GLASS, GRASS, HEARTSTONE, KEYSTONE, LANTERN, LEAF, ORE, SCAFFOLD, STONE, TIMBER } from './blocks.js';
 
 /** Full load: an anchored cell. */
 export const STABILITY_MAX = 100;
@@ -42,6 +42,10 @@ export const SUPPORT_DECAY = {
   [HEARTSTONE]: { below: 2, side: 30, above: 60 },
   [FORGE]: { below: 2, side: 26, above: 50 },
   [FLAG]: { below: 3, side: 34, above: 46 },
+  // A keystone is the one block that gives support back: seated at a crown it locks the stone
+  // around it, so a real arch beats a flat slab. Scaffold is cheap, quick and temporary.
+  [KEYSTONE]: { below: 1, side: 3, above: 26 },
+  [SCAFFOLD]: { below: 2, side: 20, above: 40 },
 };
 
 const FALLBACK_DECAY = { below: 22, side: 34, above: 55 };
@@ -78,10 +82,21 @@ export function cellFromIndex(world, index) {
   return { x: rest - z * world.width, y, z };
 }
 
-/** Anchors: understone, and anything resting on the world floor. */
+/** A keystone is seated when at least two stones or keystones press against it like a crown. */
+export function keystoneSeated(world, x, y, z) {
+  let seated = 0;
+  for (const [dx, dy, dz] of NEIGHBOURS) {
+    const id = world.get(x + dx, y + dy, z + dz);
+    if (id === STONE || id === KEYSTONE) seated += 1;
+  }
+  return seated >= 2;
+}
+
+/** Anchors: understone, anything on the world floor, and a seated keystone. */
 export function isAnchor(world, x, y, z, id) {
   if (id === AIR) return false;
-  return id === BEDROCK || y === 0;
+  if (id === BEDROCK || y === 0) return true;
+  return id === KEYSTONE && keystoneSeated(world, x, y, z);
 }
 
 /** Allocate a load field beside a world's block array (all zeros until solved). */
@@ -92,6 +107,7 @@ export function createStabilityField(world) {
     scale: 1,
     version: 0,
     anchors: 0,
+    keystones: 0,
     lastWork: 0,
   };
 }
@@ -128,6 +144,78 @@ export function supportForCell(world, values, x, y, z, id, natural, scale = 1) {
   return best > 0 ? Math.min(STABILITY_MAX, best) : 0;
 }
 
+/** Raise values outward from seed cells, never lowering one. */
+function relaxValues(field, seeds, scale) {
+  const { world, values } = field;
+  const { data, width, depth } = world;
+  const queue = [...new Set(seeds)];
+  let guard = 0;
+  while (queue.length > 0 && guard < 6000) {
+    guard += 1;
+    const i = queue.pop();
+    const id = data[i];
+    if (id === AIR) continue;
+    const y = Math.floor(i / (width * depth));
+    const rest = i - y * width * depth;
+    const z = Math.floor(rest / width);
+    const x = rest - z * width;
+    const value = supportForCell(world, values, x, y, z, id, world.natural[i] === 1, scale);
+    if (value <= values[i]) continue;
+    values[i] = value;
+    for (const [dx, dy, dz] of NEIGHBOURS) {
+      const nx = x + dx;
+      const ny = y + dy;
+      const nz = z + dz;
+      if (nx < 0 || nz < 0 || nx >= width || nz >= depth || ny < 0 || ny >= world.height) continue;
+      queue.push(nx + width * (nz + depth * ny));
+    }
+  }
+}
+
+/**
+ * A seated keystone locks its crown: it becomes an anchor and passes high support to the laid
+ * stones around it, which then carry on normally. This is what makes a real arch the best bridge.
+ */
+export function applyKeystoneLocks(field) {
+  const { world, values } = field;
+  const { data, width, depth } = world;
+  const seeds = [];
+  let found = 0;
+  for (let i = 0; i < data.length; i += 1) {
+    if (data[i] !== KEYSTONE) continue;
+    found += 1;
+    const y = Math.floor(i / (width * depth));
+    const rest = i - y * width * depth;
+    const z = Math.floor(rest / width);
+    const x = rest - z * width;
+    if (!keystoneSeated(world, x, y, z)) continue;
+    values[i] = STABILITY_MAX;
+    seeds.push(i);
+    for (let dx = -2; dx <= 2; dx += 1) {
+      for (let dz = -2; dz <= 2; dz += 1) {
+        for (let dy = 0; dy <= 2; dy += 1) {
+          const distance = Math.abs(dx) + Math.abs(dz) + dy;
+          if (distance > 2 || distance === 0) continue;
+          const nx = x + dx;
+          const ny = y + dy;
+          const nz = z + dz;
+          if (nx < 0 || nz < 0 || nx >= width || nz >= depth || ny >= world.height) continue;
+          const ni = nx + width * (nz + depth * ny);
+          if (data[ni] !== STONE || world.natural[ni] === 1) continue;
+          const candidate = 92 - 7 * distance;
+          if (candidate > values[ni]) {
+            values[ni] = candidate;
+            seeds.push(ni);
+          }
+        }
+      }
+    }
+  }
+  field.keystones = found;
+  if (seeds.length > 0) relaxValues(field, seeds, field.scale);
+  return found;
+}
+
 /**
  * Solve the whole field outward from the anchors.
  *
@@ -150,6 +238,13 @@ export function computeAllStability(field, { scale = 1 } = {}) {
       values[i] = STABILITY_MAX;
       buckets[STABILITY_MAX].push(i);
       anchors += 1;
+    } else if (data[i] === KEYSTONE) {
+      const cell = cellFromIndex(world, i);
+      if (keystoneSeated(world, cell.x, cell.y, cell.z)) {
+        values[i] = STABILITY_MAX;
+        buckets[STABILITY_MAX].push(i);
+        anchors += 1;
+      }
     }
   }
 
@@ -187,6 +282,7 @@ export function computeAllStability(field, { scale = 1 } = {}) {
 
   field.anchors = anchors;
   field.lastWork = visited;
+  applyKeystoneLocks(field);
   return field;
 }
 
@@ -245,6 +341,9 @@ export function recomputeStability(field, changedCells, { scale = field.scale } 
     }
   }
   field.lastWork = visited;
+  if ((field.keystones ?? 0) > 0 || changedCells.some((cell) => world.get(cell.x, cell.y, cell.z) === KEYSTONE)) {
+    applyKeystoneLocks(field);
+  }
   return touched;
 }
 

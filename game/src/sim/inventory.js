@@ -10,9 +10,11 @@ import {
   GLASS,
   HEARTSTONE,
   IRON,
+  KEYSTONE,
   LANTERN,
   ORE,
   PLACEABLE_KINDS,
+  SCAFFOLD,
   STONE,
   TIMBER,
   blockKind,
@@ -23,6 +25,8 @@ export const STARTING_STOCK = {
   [STONE]: 18,
   [TIMBER]: 8,
   [GIRDER]: 6,
+  [KEYSTONE]: 1,
+  [SCAFFOLD]: 6,
   [FLAG]: 2,
   [LANTERN]: 2,
   [IRON]: 0,
@@ -42,7 +46,7 @@ const NATURAL_YIELDS = {
 };
 
 /** Building stock: comes back whole when the player mines their own block. */
-const RECOVERABLE = new Set([STONE, TIMBER, GIRDER, FLAG, LANTERN, GLASS, FORGE, HEARTSTONE]);
+const RECOVERABLE = new Set([STONE, TIMBER, GIRDER, KEYSTONE, SCAFFOLD, FLAG, LANTERN, GLASS, FORGE, HEARTSTONE]);
 
 /** A fresh pack. Counts are whole numbers, never negative. */
 export function createInventory(stock = STARTING_STOCK) {
@@ -93,16 +97,18 @@ export function createInventory(stock = STARTING_STOCK) {
   }
 
   /**
-   * The forge: burn every iron on hand for girders in one visit. Returns what this visit made, so
-   * the HUD can say "smelted 3 iron into 6 girders".
+   * The forge: burn every iron on hand for girders in one visit, and every three iron also casts a
+   * keystone. Returns what this visit made, so the HUD can say exactly that.
    */
   function forgeGirders() {
     const ironUsed = count(IRON);
-    if (ironUsed <= 0) return { ironUsed: 0, girders: 0 };
+    if (ironUsed <= 0) return { ironUsed: 0, girders: 0, keystones: 0 };
     const girders = ironUsed * GIRDERS_PER_IRON;
+    const keystones = Math.floor(ironUsed / 3);
     counts[IRON] = 0;
     add(GIRDER, girders);
-    return { ironUsed, girders };
+    if (keystones > 0) add(KEYSTONE, keystones);
+    return { ironUsed, girders, keystones };
   }
 
   /** Hotbar rows: id, name, count and whether it can be placed. */

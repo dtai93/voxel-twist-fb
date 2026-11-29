@@ -47,7 +47,7 @@ import {
   tickRun,
 } from './sim/run.js';
 import { longestSurvivingSpan, spanLabel } from './sim/span.js';
-import { AIR, FLAG, ORE, PLACEABLE_KINDS, blockKind, isMineable } from './sim/blocks.js';
+import { AIR, FLAG, ORE, PLACEABLE_KINDS, SCAFFOLD, blockKind, isMineable } from './sim/blocks.js';
 import { createWorld } from './sim/world.js';
 import { CHASM_CENTER_X, generateWorld } from './sim/worldgen.js';
 import {
@@ -69,6 +69,8 @@ import { createLoadPathFlow } from './render/load-path-flow.js';
 import { createProofMule } from './render/proof-load-cart.js';
 import { createProofLoad, findProofSpan, spanEndNearPlayer } from './sim/proof-load.js';
 import { createProofTag } from './ui/proof-tag.js';
+import { createScaffoldLedger } from './sim/scaffold.js';
+import { dailySeed, expeditionName } from './sim/naming.js';
 import { createBeaconDisplay } from './render/beacon.js';
 import { createAtmosphere } from './render/atmosphere.js';
 import { createHud } from './ui/hud.js';
@@ -87,7 +89,7 @@ const BEST_SCORE_KEY = 'loadstone.best';
 
 const params = new URLSearchParams(window.location.search);
 const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
-const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 1_000_000);
+let seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 1_000_000);
 const shotName = params.get('shot');
 
 const canvas = document.getElementById('view');
@@ -124,6 +126,7 @@ const proof = createProofLoad();
 const mule = createProofMule({ scene: view.scene });
 const proofTag = createProofTag(hudRoot);
 const saggedCells = new Map();
+const scaffolds = createScaffoldLedger();
 let lastProofState = 'idle';
 let proofTipClock = 0;
 let proofHinted = false;
@@ -269,6 +272,25 @@ screens.onResume(() => {
 screens.onRestart(() => {
   restartRun();
 });
+screens.onNewSeed(() => {
+  // A different valley, same rules: step the seed and let the restart path regenerate everything.
+  seed = (seed * 7919 + 104729) % 1_000_000;
+  restartRun();
+  applyExpeditionName();
+});
+screens.onDaily(() => {
+  seed = dailySeed();
+  restartRun();
+  applyExpeditionName();
+});
+
+/** Put the generated valley name on the HUD and the title, and the saved best beside them. */
+function applyExpeditionName() {
+  const name = expeditionName(seed);
+  hud.setExpedition(name);
+  screens.setExpedition(name);
+  screens.setBest(bestScore);
+}
 
 hud.onSlotClick((index) => selectSlot(index));
 selectSlot(0);
@@ -287,6 +309,11 @@ window.addEventListener('keydown', (event) => {
   if (event.code === 'KeyM' && !event.repeat) {
     hud.setSoundMuted(sound.toggleMute());
     sound.click();
+  }
+  if (event.code === 'KeyD' && !event.repeat && phase === 'title') {
+    seed = dailySeed();
+    restartRun();
+    applyExpeditionName();
   }
 });
 window.addEventListener('resize', () => view.resize());
@@ -340,7 +367,10 @@ function setPhase(next) {
     hud.setPrompt(null);
     highlight.visible = false;
   }
-  if (next === 'title') screens.setScreen('title');
+  if (next === 'title') {
+    screens.setScreen('title');
+    applyExpeditionName();
+  }
   else if (next === 'paused') screens.setScreen('pause');
   else if (next === 'playing') screens.setScreen(null);
 }
@@ -388,6 +418,7 @@ function restartRun() {
   clearProofSag();
   lastProofState = 'idle';
   proofHinted = false;
+  scaffolds.clear();
   lens.invalidateAll();
   lensPinned = false;
   hud.setLensActive(false);
@@ -406,6 +437,7 @@ function restartRun() {
   hud.setScore(0);
   hud.setObjective(objectiveText(run));
   hud.setTremor(tremorBanner(tremors.state()));
+  applyExpeditionName();
   setPhase('playing');
   controls.requestLock();
   hud.showToast(`Expedition ${runCount + 1}: five heartstones, one beacon.`, 'info');
@@ -472,6 +504,9 @@ function endRun(result, reason) {
       why: lossExplanation(run),
       best: bestScore,
       collected: run.collected,
+      longestSpan: run.longestSpan,
+      certifiedSpan: run.certifiedSpan,
+      beaconLine: 'The Beacon: “A load with no path is only a falling stone.”',
       grade: runGrade(summary.score),
       medals: medalsFor(run),
     });
@@ -509,7 +544,8 @@ function interact() {
     const result = inventory.forgeGirders();
     hud.setInventory(inventory.rows());
     if (result.ironUsed > 0) {
-      hud.showToast(`Forge: ${result.ironUsed} iron → ${result.girders} girders.`, 'good');
+      const cast = result.keystones > 0 ? ` and ${result.keystones} keystone${result.keystones === 1 ? '' : 's'}` : '';
+      hud.showToast(`Forge: ${result.ironUsed} iron → ${result.girders} girders${cast}.`, 'good');
       sound.forge();
     } else {
       hud.showToast('The forge is cold: mine ember ore for iron.', 'info');
@@ -598,6 +634,11 @@ function updateInteraction(dt) {
   // The aimed block's own load, and the ghost of what would go on the face under the crosshair.
   const aimedStability = hit ? stabilityAt(field, hit.x, hit.y, hit.z) : null;
   hud.setStability(aimedStability);
+  hud.setAimTooltip(
+    hit
+      ? `${blockKind(hit.block).name} · max span ${blockKind(hit.block).span} · ${Math.round(aimedStability)}% ${aimedStability < 20 ? 'will fall' : aimedStability < 62 ? 'barely holds' : 'holds'}`
+      : null,
+  );
   sound.creak(aimedStability, dt);
   let ghostCell = null;
   let ghostValue = 0;
@@ -627,6 +668,7 @@ function updateInteraction(dt) {
       const wasNatural = world.naturalAt(hit.x, hit.y, hit.z);
       world.set(hit.x, hit.y, hit.z, AIR);
       const gained = inventory.harvest(hit.block, { natural: wasNatural });
+      if (hit.block === SCAFFOLD) scaffolds.remove(hit);
       noteBlockMined(run, { ore: wasNatural && hit.block === ORE });
       if (gained) {
         hud.setInventory(inventory.rows());
@@ -663,6 +705,10 @@ function updateInteraction(dt) {
       world.set(px, py, pz, block);
       noteBlockPlaced(run);
       hud.setInventory(inventory.rows());
+      if (block === SCAFFOLD) {
+        scaffolds.add({ x: px, y: py, z: pz }, run.elapsed);
+        hud.showToast('Scaffold up — it holds for twenty seconds.', 'info');
+      }
       if (block === FLAG) {
         setCheckpoint(run, { x: px + 0.5, y: py + 0.1, z: pz + 0.5 });
         hud.showToast('Wayflag planted — a lost heart comes back here.', 'good');
@@ -681,6 +727,22 @@ function checkVoidFall() {
   const insideGorge = Math.abs(player.x - CHASM_CENTER_X) <= 16;
   if (player.y < VOID_Y && (insideGorge || player.y < 0.5)) {
     takeDamage(DEATH_REASONS.chasm);
+  }
+}
+
+/** Scaffold gives way when its twenty seconds are up; the deck above must already hold. */
+function updateScaffolds() {
+  const expired = scaffolds.update(run.elapsed);
+  for (const cell of expired) {
+    if (world.get(cell.x, cell.y, cell.z) !== SCAFFOLD) continue;
+    world.set(cell.x, cell.y, cell.z, AIR);
+    collapse.notifyEdit(cell.x, cell.y, cell.z);
+    lens.invalidateCell(cell.x, cell.y, cell.z);
+    effects.burst(cell.x, cell.y, cell.z, SCAFFOLD, 5);
+  }
+  if (expired.length > 0) {
+    hud.showToast('The scaffold gives way — the stone must carry itself now.', 'warn');
+    sound.mine('timber');
   }
 }
 
@@ -706,6 +768,7 @@ function stepSimulation(dt) {
   updateInteraction(dt);
   updatePrompt();
   updateCompass();
+  updateScaffolds();
 
   // Tremors: re-solve at the new decay scale when one starts or ends, then let the collapse system
   // work through whatever lost its hold, at a fixed budget per step.

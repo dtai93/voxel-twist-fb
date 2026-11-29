@@ -73,10 +73,18 @@ export function createScreens(root) {
   const titleCard = element('div', 'title-card');
   const hero = element('div', 'title-hero');
   hero.append(element('div', 'title-kicker', 'A voxel expedition about weight'));
+  const titleExpedition = element('div', 'title-expedition', '');
+  hero.append(titleExpedition);
   hero.append(element('h1', 'title-name', 'LOADSTONE'));
   hero.append(element('div', 'title-rule'));
   hero.append(element('p', 'title-twist', TWIST_SENTENCE));
   hero.append(element('p', 'title-goal', 'Carry five heartstones across the chasm to the beacon.'));
+  const titleMeta = element('div', 'title-meta');
+  const dailyButton = element('button', 'title-daily', 'Daily seed (D)');
+  dailyButton.type = 'button';
+  const titleBest = element('span', 'title-best', 'Personal best 0');
+  titleMeta.append(dailyButton, titleBest);
+  hero.appendChild(titleMeta);
   const playButton = element('button', 'title-play', 'Click to play');
   playButton.type = 'button';
   hero.appendChild(playButton);
@@ -102,10 +110,11 @@ export function createScreens(root) {
   const gameover = element('div', 'screen screen-end');
   const overCard = element('div', 'end-card');
   overCard.dataset.tone = 'lost';
-  overCard.append(element('div', 'end-kicker', 'The valley keeps its load'));
-  overCard.append(element('h2', 'end-title', 'Run over'));
+  overCard.append(element('div', 'end-kicker', 'The load wins'));
+  overCard.append(element('h2', 'end-title', 'BRIDGE FAILED'));
   const overReason = element('p', 'end-reason', 'Fell into the chasm');
   const overWhy = element('p', 'end-why', '');
+  const overBeacon = element('p', 'end-beacon', 'The Beacon: “Bring me a path, not a prayer.”');
   const overScore = element('div', 'end-score');
   const overScoreValue = element('span', 'end-score-value', '0');
   const overBest = element('span', 'end-best', 'best 0');
@@ -116,15 +125,24 @@ export function createScreens(root) {
   overGrade.append(overGradeLetter, overGradeBlurb);
   const overMedals = element('div', 'end-medals');
   const overStats = element('div', 'score-table');
-  const overRestart = element('p', 'end-restart', 'Press R to restart');
+  const overRestart = element('p', 'end-restart', 'Press R to rebuild this valley');
+  const overActions = element('div', 'end-actions');
+  const overRebuild = element('button', 'screen-button', 'Rebuild (R)');
+  const overNewSeed = element('button', 'screen-button screen-button-quiet', 'New Seed');
+  overNewSeed.title = 'Roll a fresh valley at the same rules';
+  overRebuild.type = 'button';
+  overNewSeed.type = 'button';
+  overActions.append(overRebuild, overNewSeed);
   overCard.append(
     overReason,
     overWhy,
+    overBeacon,
     overScore,
     overGrade,
     overMedals,
     overStats,
     element('p', 'screen-twist', TWIST_SENTENCE),
+    overActions,
     overRestart,
   );
   gameover.appendChild(overCard);
@@ -161,6 +179,12 @@ export function createScreens(root) {
   let onPlay = () => {};
   let onResume = () => {};
   let onRestart = () => {};
+  let onNewSeed = () => {};
+  let onDaily = () => {};
+  dailyButton.addEventListener('click', (event) => {
+    event.stopPropagation();
+    onDaily();
+  });
 
   title.addEventListener('click', () => onPlay());
   pause.addEventListener('click', (event) => {
@@ -173,6 +197,14 @@ export function createScreens(root) {
   });
   gameover.addEventListener('click', () => onRestart());
   victory.addEventListener('click', () => onRestart());
+  overRebuild.addEventListener('click', (event) => {
+    event.stopPropagation();
+    onRestart();
+  });
+  overNewSeed.addEventListener('click', (event) => {
+    event.stopPropagation();
+    onNewSeed();
+  });
 
   /** Show exactly one screen, or none (null) while playing. */
   function setScreen(name) {
@@ -180,10 +212,15 @@ export function createScreens(root) {
   }
 
   /** Fill the game-over card: reason, why, score, grade, medals and what the run managed. */
-  function setGameOver({ reason, why, score, best, delivered, seconds, collected = 0, grade, medals = [] }) {
+  function setGameOver({
+    reason, why, score, best, delivered, seconds, collected = 0, grade, medals = [],
+    longestSpan = 0, certifiedSpan = 0, beaconLine,
+  }) {
     overReason.textContent = reason;
     overWhy.textContent = why ?? '';
     overWhy.hidden = !why;
+    if (beaconLine) overBeacon.textContent = beaconLine;
+    overBeacon.hidden = !beaconLine;
     overScoreValue.textContent = String(score);
     overBest.textContent = `best ${best}`;
     overGradeLetter.textContent = grade?.grade ?? 'C';
@@ -191,6 +228,8 @@ export function createScreens(root) {
     overMedals.replaceChildren(...medalRows(medals));
     overStats.replaceChildren(
       statLine('Heartstones delivered', `${delivered} / 5`),
+      statLine('Longest bridge span', `${longestSpan} blocks`),
+      statLine('Proof loads certified', certifiedSpan > 0 ? `span ${certifiedSpan}` : 'none'),
       statLine('Heartstones found', String(collected)),
       statLine('Run time', `${seconds}s`),
     );
@@ -251,6 +290,18 @@ export function createScreens(root) {
     },
     onRestart: (handler) => {
       onRestart = handler;
+    },
+    onNewSeed: (handler) => {
+      onNewSeed = handler;
+    },
+    onDaily: (handler) => {
+      onDaily = handler;
+    },
+    setExpedition: (text) => {
+      titleExpedition.textContent = text;
+    },
+    setBest: (best) => {
+      titleBest.textContent = `Personal best ${best}`;
     },
   };
 }

@@ -73,7 +73,7 @@ test('the pack is finite: mining pays in kind, ore only becomes girders at the f
   assert.equal(inventory.count(GIRDER), startGirders);
 
   const forged = inventory.forgeGirders();
-  assert.deepEqual(forged, { ironUsed: 3, girders: 6 });
+  assert.deepEqual(forged, { ironUsed: 3, girders: 6, keystones: 1 });
   assert.equal(inventory.count('iron'), 0);
   assert.equal(inventory.count(GIRDER), startGirders + 6);
 

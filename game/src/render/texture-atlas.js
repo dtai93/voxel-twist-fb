@@ -17,7 +17,7 @@ export const TILE_NAMES = [
   'timber_side', 'timber_top', 'bark', 'leaf',
   'girder', 'glass', 'lantern', 'ore',
   'bedrock', 'heartstone', 'forge', 'forge_top',
-  'flag', 'flag_top',
+  'flag', 'flag_top', 'keystone', 'scaffold',
 ];
 
 const TILE_INDEX = new Map(TILE_NAMES.map((name, index) => [name, index]));
@@ -328,6 +328,33 @@ function paintBedrock(ctx, ox, oy, salt) {
   scatter(ctx, ox, oy, 6, PALETTE.bedrock, salt + 23, 1, 2);
 }
 
+function paintKeystone(ctx, ox, oy, salt) {
+  grain(ctx, ox, oy, '#cfae63', 0.2, salt);
+  rect(ctx, ox, oy, 0, 0, 16, 1, '#7d6126');
+  rect(ctx, ox, oy, 0, 15, 16, 1, '#7d6126');
+  rect(ctx, ox, oy, 0, 0, 1, 16, '#8f7030');
+  rect(ctx, ox, oy, 15, 0, 1, 16, '#8f7030');
+  // A pale diamond with a dark seat: the one block in the pack with a mark of its own.
+  for (let i = 0; i < 5; i += 1) {
+    rect(ctx, ox, oy, 7 - i, 4 + i, i * 2 + 2, 1, i === 4 ? '#fff2b8' : '#f0d488');
+  }
+  for (let i = 0; i < 3; i += 1) rect(ctx, ox, oy, 6 - i, 9 + i, i * 2 + 4, 1, '#8a6a2a');
+  pixel(ctx, ox, oy, 7, 6, '#fffbe8');
+  pixel(ctx, ox, oy, 8, 6, '#fffbe8');
+}
+
+function paintScaffold(ctx, ox, oy, salt) {
+  grain(ctx, ox, oy, '#c99a5a', 0.24, salt);
+  // A pale frame with a diagonal brace and dark nails: reads as temporary falsework.
+  rect(ctx, ox, oy, 1, 1, 14, 2, '#e2ba7c');
+  rect(ctx, ox, oy, 1, 13, 14, 2, '#a97a3e');
+  rect(ctx, ox, oy, 1, 1, 2, 14, '#e2ba7c');
+  rect(ctx, ox, oy, 13, 1, 2, 14, '#a97a3e');
+  for (let i = 0; i < 10; i += 1) pixel(ctx, ox, oy, 3 + i, 12 - i, '#6f4a20');
+  rect(ctx, ox, oy, 3, 3, 2, 2, '#3a2a18');
+  rect(ctx, ox, oy, 11, 11, 2, 2, '#3a2a18');
+}
+
 const PAINTERS = {
   grass_top: paintGrassTop,
   grass_side: paintGrassSide,
@@ -347,6 +374,8 @@ const PAINTERS = {
   flag: paintFlag,
   flag_top: paintFlagTop,
   bedrock: paintBedrock,
+  keystone: paintKeystone,
+  scaffold: paintScaffold,
 };
 
 function paintTile(ctx, name, ox, oy) {

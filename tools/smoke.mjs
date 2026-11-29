@@ -123,7 +123,8 @@ async function main() {
     check('the finds span caves, a ledge, a ruin and the far plateau', finds.kinds.length >= 4, finds.kinds.join(', '));
     check(
       'the forge and the finite hotbar exist',
-      Boolean(finds.forge) && finds.held.length === 5 && finds.held.every((row) => row.count >= 0),
+      Boolean(finds.forge) && finds.held.length === 7 && finds.held.every((row) => row.count >= 0),
+      finds.held.map((row) => row.name).join(', '),
     );
     check('an objective is already on screen', /heartstone|beacon/i.test(finds.objective), finds.objective);
 
