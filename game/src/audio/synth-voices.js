@@ -1,7 +1,6 @@
 // The voices of the valley, synthesised on the fly with WebAudio. Nothing is loaded and nothing is
 // fetched: every sound is an oscillator, a filtered noise burst and an envelope built from the cue
-// numbers in sound-cues.js. Each function is safe to call before the context exists (the engine
-// gates that) and returns quickly, so a busy frame never waits on audio.
+// numbers in sound-cues.js. Each function returns quickly, so a busy frame never waits on audio.
 
 /** A small deterministic noise buffer, built once per context: the base of thunks, crashes and steps. */
 function createNoiseBuffer(context, seconds = 1.2) {
@@ -17,7 +16,16 @@ function createNoiseBuffer(context, seconds = 1.2) {
 }
 
 /** One shaped oscillator: a quick attack, exponential decay, optional pitch slide. */
-function tone(context, destination, { frequency, type = 'sine', gain = 0.1, attack = 0.005, duration = 0.2, slideTo = null, delay = 0 }) {
+function tone(context, destination, options) {
+  const {
+    frequency,
+    type = 'sine',
+    gain = 0.1,
+    attack = 0.005,
+    duration = 0.2,
+    slideTo = null,
+    delay = 0,
+  } = options;
   const now = context.currentTime + delay;
   const oscillator = context.createOscillator();
   const amp = context.createGain();
@@ -33,7 +41,8 @@ function tone(context, destination, { frequency, type = 'sine', gain = 0.1, atta
 }
 
 /** One shaped noise burst through a filter: the body of every impact. */
-function noiseBurst(context, destination, buffer, { gain = 0.2, duration = 0.15, filter = 900, type = 'lowpass', delay = 0 }) {
+function noiseBurst(context, destination, buffer, options) {
+  const { gain = 0.2, duration = 0.15, filter = 900, type = 'lowpass', delay = 0 } = options;
   const now = context.currentTime + delay;
   const source = context.createBufferSource();
   const filterNode = context.createBiquadFilter();
@@ -50,105 +59,117 @@ function noiseBurst(context, destination, buffer, { gain = 0.2, duration = 0.15,
 
 /**
  * Build every one-shot voice against `context` and `destination`. The engine owns the destination
- * (a master gain), so muting is one gain change rather than bookkeeping every node.
+ * (a master gain), so muting is one gain change rather than a bookkeeping job per node.
  */
 export function createSynthVoices(context, destination) {
   const noise = createNoiseBuffer(context);
 
-  /** A block giving way under the pick. */
-  function mine(cue) {
-    noiseBurst(context, destination, noise, { gain: cue.gain, duration: cue.duration, filter: cue.pitch * 9 });
-    tone(context, destination, { frequency: cue.pitch, type: 'triangle', gain: cue.gain * 0.55, duration: cue.duration * 1.4, slideTo: cue.pitch * 0.62 });
-  }
+  return {
+    /** A block giving way under the pick. */
+    mine(cue) {
+      noiseBurst(context, destination, noise, { gain: cue.gain, duration: cue.duration, filter: cue.pitch * 9 });
+      tone(context, destination, {
+        frequency: cue.pitch,
+        type: 'triangle',
+        gain: cue.gain * 0.55,
+        duration: cue.duration * 1.4,
+        slideTo: cue.pitch * 0.62,
+      });
+    },
 
-  /** A block set down on a face. */
-  function place(cue) {
-    noiseBurst(context, destination, noise, { gain: cue.gain * 0.7, duration: cue.duration, filter: 1800, type: 'bandpass' });
-    tone(context, destination, { frequency: cue.pitch, type: 'square', gain: cue.gain * 0.28, duration: cue.duration });
-  }
+    /** A block set down on a face. */
+    place(cue) {
+      noiseBurst(context, destination, noise, { gain: cue.gain * 0.7, duration: cue.duration, filter: 1800, type: 'bandpass' });
+      tone(context, destination, { frequency: cue.pitch, type: 'square', gain: cue.gain * 0.28, duration: cue.duration });
+    },
 
-  /** A footstep: quiet enough to sit under the pad. */
-  function step(cue) {
-    noiseBurst(context, destination, noise, { gain: cue.gain, duration: cue.duration, filter: 520, type: 'bandpass' });
-    tone(context, destination, { frequency: cue.pitch, type: 'sine', gain: cue.gain * 0.35, duration: cue.duration });
-  }
+    /** A footstep: quiet enough to sit under the pad. */
+    step(cue) {
+      noiseBurst(context, destination, noise, { gain: cue.gain, duration: cue.duration, filter: 520, type: 'bandpass' });
+      tone(context, destination, { frequency: cue.pitch, type: 'sine', gain: cue.gain * 0.35, duration: cue.duration });
+    },
 
-  /** The twist you can hear: a low wooden/stone groan while a block is about to lose its hold. */
-  function creak(level) {
-    if (level <= 0.05) return;
-    tone(context, destination, {
-      frequency: 78 + level * 22,
-      type: 'sawtooth',
-      gain: 0.012 + level * 0.05,
-      attack: 0.05,
-      duration: 0.28 + level * 0.3,
-      slideTo: 60,
-    });
-  }
+    /** The twist you can hear: a low groan while a block is about to lose its hold. */
+    creak(level) {
+      if (level <= 0.05) return;
+      tone(context, destination, {
+        frequency: 78 + level * 22,
+        type: 'sawtooth',
+        gain: 0.012 + level * 0.05,
+        attack: 0.05,
+        duration: 0.28 + level * 0.3,
+        slideTo: 60,
+      });
+    },
 
-  /** Tremor: a long, low roll with a stone rattle on top. */
-  function rumble(strength) {
-    const weight = Math.max(0.2, Math.min(1, strength));
-    noiseBurst(context, destination, noise, { gain: 0.24 * weight, duration: 1.7, filter: 110 });
-    noiseBurst(context, destination, noise, { gain: 0.1 * weight, duration: 1.1, filter: 420, type: 'bandpass', delay: 0.08 });
-    tone(context, destination, { frequency: 46, type: 'sine', gain: 0.16 * weight, attack: 0.08, duration: 1.9, slideTo: 34 });
-  }
+    /** Tremor: a long, low roll with a stone rattle on top. */
+    rumble(strength) {
+      const weight = Math.max(0.2, Math.min(1, strength));
+      noiseBurst(context, destination, noise, { gain: 0.24 * weight, duration: 1.7, filter: 110 });
+      noiseBurst(context, destination, noise, {
+        gain: 0.1 * weight,
+        duration: 1.1,
+        filter: 420,
+        type: 'bandpass',
+        delay: 0.08,
+      });
+      tone(context, destination, { frequency: 46, type: 'sine', gain: 0.16 * weight, attack: 0.08, duration: 1.9, slideTo: 34 });
+    },
 
-  /** Debris hitting the canyon floor. */
-  function crash() {
-    noiseBurst(context, destination, noise, { gain: 0.26, duration: 0.5, filter: 460 });
-    noiseBurst(context, destination, noise, { gain: 0.12, duration: 0.28, filter: 1500, type: 'bandpass', delay: 0.03 });
-  }
+    /** Debris hitting the canyon floor. */
+    crash() {
+      noiseBurst(context, destination, noise, { gain: 0.26, duration: 0.5, filter: 460 });
+      noiseBurst(context, destination, noise, { gain: 0.12, duration: 0.28, filter: 1500, type: 'bandpass', delay: 0.03 });
+    },
 
-  /** Picking up a heartstone: a clean two-note lift. */
-  function collect() {
-    tone(context, destination, { frequency: 659.25, type: 'sine', gain: 0.16, duration: 0.22 });
-    tone(context, destination, { frequency: 987.77, type: 'sine', gain: 0.14, duration: 0.34, delay: 0.08 });
-  }
+    /** Picking up a heartstone: a clean two-note lift. */
+    collect() {
+      tone(context, destination, { frequency: 659.25, type: 'sine', gain: 0.16, duration: 0.22 });
+      tone(context, destination, { frequency: 987.77, type: 'sine', gain: 0.14, duration: 0.34, delay: 0.08 });
+    },
 
-  /** Working the forge: an anvil ring over a rush of heat. */
-  function forge() {
-    noiseBurst(context, destination, noise, { gain: 0.16, duration: 0.5, filter: 1300, type: 'bandpass' });
-    tone(context, destination, { frequency: 392, type: 'square', gain: 0.05, duration: 0.18 });
-    tone(context, destination, { frequency: 1174, type: 'sine', gain: 0.09, duration: 0.5, delay: 0.02 });
-  }
+    /** Working the forge: an anvil ring over a rush of heat. */
+    forge() {
+      noiseBurst(context, destination, noise, { gain: 0.16, duration: 0.5, filter: 1300, type: 'bandpass' });
+      tone(context, destination, { frequency: 392, type: 'square', gain: 0.05, duration: 0.18 });
+      tone(context, destination, { frequency: 1174, type: 'sine', gain: 0.09, duration: 0.5, delay: 0.02 });
+    },
 
-  /** Handing a stone over: a ring that climbs with each delivery. */
-  function deliver(chord) {
-    chord.forEach((frequency, index) => {
-      tone(context, destination, { frequency, type: 'sine', gain: 0.12, duration: 0.55, delay: index * 0.07 });
-      tone(context, destination, { frequency: frequency * 2, type: 'sine', gain: 0.04, duration: 0.4, delay: index * 0.07 + 0.01 });
-    });
-  }
+    /** Handing a stone over: a ring that climbs with each delivery. */
+    deliver(chord) {
+      chord.forEach((frequency, index) => {
+        tone(context, destination, { frequency, type: 'sine', gain: 0.12, duration: 0.55, delay: index * 0.07 });
+        tone(context, destination, { frequency: frequency * 2, type: 'sine', gain: 0.04, duration: 0.4, delay: index * 0.07 + 0.01 });
+      });
+    },
 
-  /** A lost heart: a dull, downward knock. */
-  function hurt() {
-    noiseBurst(context, destination, noise, { gain: 0.2, duration: 0.2, filter: 320 });
-    tone(context, destination, { frequency: 210, type: 'triangle', gain: 0.12, duration: 0.28, slideTo: 96 });
-  }
+    /** A lost heart: a dull, downward knock. */
+    hurt() {
+      noiseBurst(context, destination, noise, { gain: 0.2, duration: 0.2, filter: 320 });
+      tone(context, destination, { frequency: 210, type: 'triangle', gain: 0.12, duration: 0.28, slideTo: 96 });
+    },
 
-  /** Winning fanfare: a rising major arpeggio, then a held chord. */
-  function fanfare() {
-    const melody = [523.25, 659.25, 783.99, 1046.5];
-    melody.forEach((frequency, index) => {
-      tone(context, destination, { frequency, type: 'triangle', gain: 0.13, duration: 0.3, delay: index * 0.13 });
-    });
-    [261.63, 329.63, 392, 523.25].forEach((frequency) => {
-      tone(context, destination, { frequency, type: 'sine', gain: 0.05, duration: 1.5, attack: 0.05, delay: 0.52 });
-    });
-  }
+    /** Winning fanfare: a rising major arpeggio, then a held chord. */
+    fanfare() {
+      const melody = [523.25, 659.25, 783.99, 1046.5];
+      melody.forEach((frequency, index) => {
+        tone(context, destination, { frequency, type: 'triangle', gain: 0.13, duration: 0.3, delay: index * 0.13 });
+      });
+      for (const frequency of [261.63, 329.63, 392, 523.25]) {
+        tone(context, destination, { frequency, type: 'sine', gain: 0.05, duration: 1.5, attack: 0.05, delay: 0.52 });
+      }
+    },
 
-  /** The run ending badly: three descending notes in a minor colour. */
-  function defeat() {
-    [392, 311.13, 233.08].forEach((frequency, index) => {
-      tone(context, destination, { frequency, type: 'triangle', gain: 0.1, duration: 0.5, delay: index * 0.18 });
-    });
-  }
+    /** The run ending badly: three descending notes in a minor colour. */
+    defeat() {
+      [392, 311.13, 233.08].forEach((frequency, index) => {
+        tone(context, destination, { frequency, type: 'triangle', gain: 0.1, duration: 0.5, delay: index * 0.18 });
+      });
+    },
 
-  /** A tiny interface click for menus and the mute key. */
-  function click() {
-    tone(context, destination, { frequency: 880, type: 'square', gain: 0.035, duration: 0.04 });
-  }
-
-  return { mine, place, step, creak, rumble, crash, collect, forge, deliver, hurt, fanfare, defeat, click };
+    /** A tiny interface click for menus and the mute key. */
+    click() {
+      tone(context, destination, { frequency: 880, type: 'square', gain: 0.035, duration: 0.04 });
+    },
+  };
 }

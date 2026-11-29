@@ -1,5 +1,5 @@
-// The in-game furniture, drawn with plain DOM over the canvas. Two large, always-visible panels carry
-// the whole game state so it still reads when the picture is shrunk:
+// The in-game furniture, drawn with plain DOM over the canvas. Two large, always-visible panels
+// carry the whole game state so it still reads when the picture is shrunk:
 //   top left  — the goal: heartstones big, five pips, a progress bar and the score.
 //   top right — the twist: the load rule, an arc gauge for the stability of what is being aimed at,
 //               the tremor countdown with its bar, and the lens legend.
@@ -165,8 +165,11 @@ export function createHud(root) {
   });
 
   const soundChip = element('div', 'sound-chip', 'SOUND ON (M)');
-
-  const hint = element('div', 'hint', 'Left click mine · Right click place · E interact · 1 – 5 pick · T load lens · Q peek · R restart · M mute');
+  const hint = element(
+    'div',
+    'hint',
+    'Left click mine · Right click place · E interact · 1 – 5 pick · T load lens · Q peek · R restart · M mute',
+  );
 
   root.append(
     vignette,
@@ -279,7 +282,11 @@ export function createHud(root) {
     aimUnit.style.display = 'inline';
     gaugeFillEl.setAttribute('stroke-dashoffset', String(GAUGE_LENGTH * (1 - percent / 100)));
     verdictLine.dataset.verdict = verdict;
-    verdictLine.textContent = verdict === 'falls' ? 'Falling' : verdict === 'failing' ? 'Failing' : verdict === 'watch' ? 'Barely holds' : 'Holds';
+    verdictLine.textContent =
+      verdict === 'falls' ? 'Falling'
+      : verdict === 'failing' ? 'Failing'
+      : verdict === 'watch' ? 'Barely holds'
+      : 'Holds';
   }
 
   /** The tremor line and its bar: countdown before, remaining time during. */

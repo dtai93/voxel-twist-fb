@@ -9,7 +9,13 @@
 
 // Twist and gameplay first: the rule, the failures it causes, the quakes, the finds and the run.
 import * as THREE from 'three';
-import { computeAllStability, createStabilityField, predictStability, pruneUnsupported, stabilityAt } from './sim/stability.js';
+import {
+  computeAllStability,
+  createStabilityField,
+  predictStability,
+  pruneUnsupported,
+  stabilityAt,
+} from './sim/stability.js';
 import { createCollapseSystem } from './sim/collapse.js';
 import { createTremorSchedule, tremorBanner } from './sim/tremors.js';
 import {
@@ -137,7 +143,8 @@ view.scene.add(highlight);
 
 const controls = createControls(canvas, {
   onSlot: (index) => selectSlot(index),
-  onSlotStep: (step) => selectSlot((player.selectedSlot + step + PLACEABLE_KINDS.length) % PLACEABLE_KINDS.length),
+  onSlotStep: (step) =>
+    selectSlot((player.selectedSlot + step + PLACEABLE_KINDS.length) % PLACEABLE_KINDS.length),
   onLockChange: (locked) => {
     if (phase === 'shot') return;
     if (locked && phase === 'paused') setPhase('playing');
@@ -145,7 +152,9 @@ const controls = createControls(canvas, {
   },
   onLockRefused: () => {
     if (phase === 'shot') return;
-    screens.setLockNote('Pointer lock was refused. Click the view to look around — WASD and the hotbar still work.');
+    screens.setLockNote(
+      'Pointer lock was refused. Click the view to look around — WASD and the hotbar still work.',
+    );
   },
   onToggleLens: () => {
     if (phase !== 'playing') return;
@@ -308,7 +317,11 @@ function handleCollapseEvent(event) {
     effects.burst(event.x, event.y, event.z, event.id, 4);
   } else if (event.type === 'hit') {
     if (phase !== 'playing') return;
-    takeDamage(event.natural ? DEATH_REASONS.debris : DEATH_REASONS.bridge, { x: event.x, y: event.y, z: event.z });
+    takeDamage(event.natural ? DEATH_REASONS.debris : DEATH_REASONS.bridge, {
+      x: event.x,
+      y: event.y,
+      z: event.z,
+    });
     effects.burst(event.x, event.y, event.z, event.id, 6);
   }
 }
@@ -396,8 +409,9 @@ function interact() {
     if (result.ironUsed > 0) {
       hud.showToast(`Forge: ${result.ironUsed} iron → ${result.girders} girders.`, 'good');
       sound.forge();
+    } else {
+      hud.showToast('The forge is cold: mine ember ore for iron.', 'info');
     }
-    else hud.showToast('The forge is cold: mine ember ore for iron.', 'info');
     return;
   }
   if (atBeacon(info.beacon, position)) {
@@ -432,11 +446,17 @@ function updatePrompt() {
   }
   if (atForge(info.forge, player)) {
     const iron = inventory.count('iron');
-    hud.setPrompt(iron > 0 ? `E — forge ${iron} iron into ${iron * 2} girders` : 'E — forge (mine ember ore for iron)');
+    hud.setPrompt(
+      iron > 0 ? `E — forge ${iron} iron into ${iron * 2} girders` : 'E — forge (mine ember ore for iron)',
+    );
     return;
   }
   if (atBeacon(info.beacon, player)) {
-    hud.setPrompt(run.carried > 0 ? `E — deliver a heartstone (${run.carried} carried)` : 'E — the beacon waits for a heartstone');
+    hud.setPrompt(
+      run.carried > 0
+        ? `E — deliver a heartstone (${run.carried} carried)`
+        : 'E — the beacon waits for a heartstone',
+    );
     return;
   }
   hud.setPrompt(null);
@@ -698,7 +718,7 @@ if (shotName) {
     hud,
     screens,
     camera: view.camera,
-  render: () => view.render(),
+    render: () => view.render(),
     field,
     lens,
     collapse,

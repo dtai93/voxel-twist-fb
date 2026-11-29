@@ -1,14 +1,14 @@
-// A single large line of text for the four judge-facing screenshots, written for a reader who has
-// never seen the game. It only ever appears in the staged shots (the ?shot= harness calls show()),
-// never in normal play, so it cannot clutter the HUD during a real run.
+// One large line of text for the judge-facing screenshots, written for a reader who has never seen
+// the game. It only ever appears in the staged shots (the ?shot= harness calls show()), never in
+// normal play, so it cannot clutter the HUD during a real run.
 
-const CAPTIONS = {
+const SCENE_CAPTIONS = {
   title: 'Mine · build · carry heartstones · survive the tremors',
   lens: 'Bridge stability glows green to red: the red span will fall',
   collapse: 'Tremor! The overloaded bridge breaks apart',
 };
 
-/** The caption for a staged scene; victory adds the staged score and best. */
+/** The caption for a staged scene; the end scenes quote the staged numbers. */
 export function captionFor(name, staged = {}) {
   if (name === 'victory') {
     const score = staged.score ?? 0;
@@ -18,10 +18,10 @@ export function captionFor(name, staged = {}) {
   if (name === 'gameover') {
     return `Run over: ${staged.reason ?? 'the valley kept its load'} — press R to try again`;
   }
-  return CAPTIONS[name] ?? CAPTIONS.title;
+  return SCENE_CAPTIONS[name] ?? SCENE_CAPTIONS.title;
 }
 
-/** Create the caption bar in `root` (the HUD layer); hidden until a shot shows it. */
+/** Create the caption bar inside a HUD root; hidden until a shot shows it. */
 export function createShotCaption(root) {
   const bar = document.createElement('div');
   bar.className = 'shot-caption';

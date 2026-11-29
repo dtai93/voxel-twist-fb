@@ -132,7 +132,7 @@ export function createControls(canvas, {
     }
   }
 
-  /** Was pointer lock refused this session (browser policy, not a crash)? */
+  /** Was pointer lock refused this session (a browser policy, not a crash)? */
   function wasLockRefused() {
     return lockFailed;
   }

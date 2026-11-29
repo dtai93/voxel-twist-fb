@@ -1,6 +1,6 @@
-// The compass: a small arrow pointing from the player's view toward the current objective (the
-// nearest find, or the beacon once finds are in hand). DOM like the rest of the HUD; it takes a
-// screen angle from the game loop, where 0 points ahead and positive is to the right.
+// The compass: a small dial whose arrow points from the player's view toward the current objective
+// (the nearest find, or the beacon once the finds are in hand). It is DOM like the rest of the HUD;
+// the game loop hands it a screen angle, where 0 points ahead and positive is to the right.
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -9,7 +9,7 @@ function element(tag, className, text) {
   return node;
 }
 
-/** Build the compass inside `root` and return the setters the loop uses. */
+/** Build the compass inside a HUD root and return the setters the loop uses. */
 export function createCompass(root) {
   const wrap = element('div', 'compass');
   const ring = element('div', 'compass-ring');
@@ -31,7 +31,7 @@ export function createCompass(root) {
 
   /**
    * Point at an objective: `angle` in radians of screen space (0 ahead, positive right), `distance`
-   * in blocks. Null hides the compass on end screens.
+   * in blocks. A null target fades the compass out on the end screens.
    */
   function setTarget(target) {
     if (!target) {
@@ -50,13 +50,13 @@ export function createCompass(root) {
 }
 
 /**
- * Screen-space angle from a yaw to a world point: negative is left, positive right, plus/minus PI
- * straight behind. Pure maths, so the tests can check it.
+ * Screen-space angle from a yaw to a world point: negative is left, positive right, plus or minus PI
+ * straight behind. Pure maths, so the tests can check it without a browser.
  */
 export function bearingToTarget(player, target) {
   const dx = target.x - player.x;
   const dz = target.z - player.z;
-  // With this yaw convention the camera's forward vector is (-sin, -cos) and its right is (cos, -sin).
+  // With this yaw convention the camera forward is (-sin, -cos) and its right is (cos, -sin).
   const forwardX = -Math.sin(player.yaw);
   const forwardZ = -Math.cos(player.yaw);
   const rightX = Math.cos(player.yaw);

@@ -1,6 +1,6 @@
 // The valley's quiet bed: two detuned drones and a slow shimmer that rises when a tremor is close.
 // Built lazily with the rest of the audio, faded in on the first click and out when the game is
-// muted or paused. No samples, no network — just a pair of oscillators and a filtered noise wash.
+// muted or paused. No samples, no network — a pair of oscillators, a filter and a slow LFO.
 
 /** Start a pad through `destination`; returns handles the engine can fade and detune. */
 export function createAmbientPad(context, destination) {
@@ -60,7 +60,7 @@ export function createAmbientPad(context, destination) {
     low.detune.setTargetAtTime(-tension * 14, now, 0.4);
   }
 
-  /** Optional breathing motion; the engine calls this while playing. */
+  /** Slow breathing motion; the engine calls this while playing. */
   function update(dt) {
     if (!running) return;
     clock += dt;
@@ -79,5 +79,12 @@ export function createAmbientPad(context, destination) {
     }
   }
 
-  return { setRunning, setTension, update, dispose, get running() { return running; }, get tension() { return tension; } };
+  return {
+    setRunning,
+    setTension,
+    update,
+    dispose,
+    get running() { return running; },
+    get tension() { return tension; },
+  };
 }

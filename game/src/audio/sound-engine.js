@@ -74,7 +74,7 @@ export function createSoundEngine() {
     }
   }
 
-  /** Master mute, toggled by M; also lowers the pad so mute is immediate. */
+  /** Master mute, toggled by M; lowers the pad so mute is immediate. */
   function setMuted(next) {
     muted = Boolean(next);
     if (master) master.gain.setTargetAtTime(muted ? 0 : MASTER_VOLUME, context.currentTime, 0.03);
@@ -99,7 +99,7 @@ export function createSoundEngine() {
     stepTimer = STEP_COOLDOWN;
     safe(() => voices.step(stepCue(surfaceName)));
   }
-  /** Creaks are rate-limited so a whole failing bridge groans once, not sixty times a second. */
+  /** Creaks are rate-limited so a failing bridge groans once, not sixty times a second. */
   function creak(stability, dt) {
     creakTimer = Math.max(0, creakTimer - dt);
     const level = creakLevel(stability);

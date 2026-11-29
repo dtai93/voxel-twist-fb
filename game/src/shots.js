@@ -20,10 +20,8 @@ export function aimCamera(camera, from, to) {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const dz = to.z - from.z;
-  const yaw = Math.atan2(-dx, -dz);
-  const pitch = Math.atan2(dy, Math.hypot(dx, dz));
   camera.position.set(from.x, from.y, from.z);
-  camera.rotation.set(pitch, yaw, 0);
+  camera.rotation.set(Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(-dx, -dz), 0);
 }
 
 /** Walk out from the canyon's middle until the first column back at plateau height: a rim. */
@@ -66,13 +64,11 @@ function buildBridgeStubs(world) {
  */
 export function frameTitleView(camera, world, time = 0) {
   // The hero shot: high over the south-west lip, both plateaus and the chasm in one frame, the
-  // beacon tower on the right and the low sun in the sky above the valley. Slight drift keeps it
+  // beacon tower on the right and the low sun in the sky above the valley. A slight drift keeps it
   // alive behind the menu without moving the composition.
   const sway = Math.sin(time * 0.16) * 1.6;
   const lift = Math.sin(time * 0.23) * 0.9;
-  const from = { x: 22 + sway, y: 50 + lift, z: 80 - sway * 0.4 };
-  const to = { x: 60, y: 48, z: 34 };
-  aimCamera(camera, from, to);
+  aimCamera(camera, { x: 22 + sway, y: 50 + lift, z: 80 - sway * 0.4 }, { x: 60, y: 48, z: 34 });
 }
 
 /** Stand the player at a point, at rest, facing yaw/pitch, and park the camera at the eye. */
@@ -181,8 +177,18 @@ function stageLensShot(context) {
   hud.setPrompt(null);
   beaconDisplay.setDelivered(run.delivered);
 
-  const site = quest.sites.find((entry) => !entry.collected) ?? { label: 'The Beacon', x: info.beacon.x, y: info.beacon.y, z: info.beacon.z, kind: 'beacon' };
-  aimCompass(hud, player, { ...site, label: site.kind === 'beacon' ? 'The Beacon' : site.label, kind: site.kind });
+  const site = quest.sites.find((entry) => !entry.collected) ?? {
+    label: 'The Beacon',
+    x: info.beacon.x,
+    y: info.beacon.y,
+    z: info.beacon.z,
+    kind: 'beacon',
+  };
+  aimCompass(hud, player, {
+    ...site,
+    label: site.kind === 'beacon' ? 'The Beacon' : site.label,
+    kind: site.kind,
+  });
 
   lens.setEnabled(true, camera);
   lens.setGhost(ghostCell, ghostValue);
@@ -207,14 +213,18 @@ function stageLensShot(context) {
  * counterweights on its tip. A tremor multiplies the decay, the arm gives way, and the collapse
  * system runs for fixed steps so the frame catches real debris and dust in the air.
  */
-function stageCollapseShot({ world, player, hud, camera, screens, info, lens, field, collapse, effects, run, inventory, quest, beaconDisplay }) {
+function stageCollapseShot({
+  world, player, hud, camera, screens, info, lens, field, collapse, effects, run, inventory, beaconDisplay,
+}) {
   const lip = findLip(world, CHASM_SHOT_Z, CHASM_CENTER_X, -1);
   const base = lip.top;
   const towerX = lip.x - 2;
 
   for (let height = 1; height <= 6; height += 1) world.set(towerX, base + height, CHASM_SHOT_Z, TIMBER);
   for (let i = 0; i <= 8; i += 1) world.set(towerX + i, base + 7, CHASM_SHOT_Z, GIRDER);
-  for (const [dx, dy] of [[6, 8], [7, 8], [8, 8], [8, 9]]) world.set(towerX + dx, base + dy, CHASM_SHOT_Z, STONE);
+  for (const [dx, dy] of [[6, 8], [7, 8], [8, 8], [8, 9]]) {
+    world.set(towerX + dx, base + dy, CHASM_SHOT_Z, STONE);
+  }
   for (let height = 1; height <= 4; height += 1) world.set(towerX + 2, base + height, CHASM_SHOT_Z + 2, TIMBER);
 
   lens.setEnabled(false, camera);
@@ -336,11 +346,11 @@ function buildStoneArchBridge(world, field) {
 
   // One stepped arch cut from the masonry, piers left standing either side. The profile is the rows
   // of stone kept under the deck per column: deepest at the haunches, one at the crown.
-  const ARCH_LEFT = x0 + 3;
-  const ARCH_PROFILE = [10, 8, 6, 4, 6, 8, 10];
-  for (let i = 0; i < ARCH_PROFILE.length; i += 1) {
-    const x = ARCH_LEFT + i;
-    const keep = ARCH_PROFILE[i];
+  const archLeft = x0 + 3;
+  const archProfile = [10, 8, 6, 4, 6, 8, 10];
+  for (let i = 0; i < archProfile.length; i += 1) {
+    const x = archLeft + i;
+    const keep = archProfile[i];
     // The arch is cut clean through both faces of the wall, so it reads from either bank.
     for (const face of [z - 1, z + 1]) {
       for (let y = floors.get(x) + 1; y <= deck - keep - 1; y += 1) world.set(x, y, face, AIR);
@@ -367,7 +377,9 @@ function buildStoneArchBridge(world, field) {
 }
 
 /** The victory scene: the stone arch, five lit rings and the real breakdown card. */
-function stageVictoryShot({ world, player, hud, camera, screens, run, inventory, quest, info, beaconDisplay, field }) {
+function stageVictoryShot({
+  world, player, hud, camera, screens, run, inventory, quest, info, beaconDisplay, field,
+}) {
   const bridge = buildStoneArchBridge(world, field);
   run.status = 'won';
   run.hearts = 2;
@@ -381,10 +393,8 @@ function stageVictoryShot({ world, player, hud, camera, screens, run, inventory,
   run.endReason = 'The beacon burns';
   const breakdown = scoreBreakdown(run);
 
-  const beacon = info.beacon;
   // South of the bridge and a little above it: the deck and its arch fill the lower left, the lit
   // tower stands clear of the card on the right.
-  const midX = (bridge.x0 + bridge.x1) / 2;
   const from = { x: bridge.x0 + 4, y: bridge.deck + 10, z: bridge.z + 26 };
   const to = { x: bridge.x0 + 16, y: bridge.deck + 1, z: bridge.z - 1 };
   placePlayer(player, camera, from.x, from.y - PLAYER_EYE_HEIGHT, from.z, 0, 0, 4);
@@ -403,7 +413,15 @@ function stageVictoryShot({ world, player, hud, camera, screens, run, inventory,
   });
   screens.setScreen('victory');
 
-  return { name: 'victory', beacon, quest, score: breakdown.total, best, delivered: run.delivered, longestSpan: run.longestSpan };
+  return {
+    name: 'victory',
+    beacon: info.beacon,
+    quest,
+    score: breakdown.total,
+    best,
+    delivered: run.delivered,
+    longestSpan: run.longestSpan,
+  };
 }
 
 /**

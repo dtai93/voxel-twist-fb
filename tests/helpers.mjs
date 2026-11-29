@@ -1,6 +1,6 @@
-// Shared test scaffolding for LOADSTONE's headless tests: a bare world (bedrock floor, open air),
-// building through the player edit path so blocks are not "natural", a full load solve, and a loop
-// that runs the collapse system until the air is quiet. Only pure sim modules, exactly like the
+// Shared scaffolding for LOADSTONE's headless tests: a bare world (bedrock floor, open air),
+// building through the player edit path so blocks follow laid-block rules, a full load solve, and a
+// loop that runs the collapse system until the air is quiet. Pure sim modules only, exactly like the
 // game's own src/sim/ folder.
 
 import { AIR, BEDROCK } from '../game/src/sim/blocks.js';

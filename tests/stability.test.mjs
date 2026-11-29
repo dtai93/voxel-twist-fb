@@ -1,6 +1,8 @@
 // Acceptance tests for the twist, headless: `node --test "tests/**/*.test.mjs"`.
-// Each test builds real blocks in a real world, solves the real load rule (sim/stability.js), and
-// where something should fail, runs the real collapse system (sim/collapse.js) until it settles.
+//
+// Every case builds real blocks in a real world, solves the real load rule from sim/stability.js and,
+// where something should fail, runs the real collapse system from sim/collapse.js until the air is
+// quiet. Nothing here knows about three.js or the DOM.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,6 +13,31 @@ import { STABILITY_MAX, stabilityAt, stabilityLabel } from '../game/src/sim/stab
 import { createTestWorld, fillBox, place, settle, solve, unsupportedCount } from './helpers.mjs';
 
 const Z = 48;
+
+/** A fresh test world, built by `build`, with its load field solved. */
+function buildScene(build) {
+  const world = createTestWorld(7);
+  build(world);
+  return { world, field: solve(world) };
+}
+
+/** FNV-style digest over blocks, stability and surviving debris. */
+function digestOf(scene, collapse) {
+  let hash = 2166136261;
+  const mix = (value) => {
+    hash = Math.imul(hash ^ (value >>> 0), 16777619);
+  };
+  for (let i = 0; i < scene.world.data.length; i += 1) {
+    mix(scene.world.data[i] + scene.field.values[i] * 257);
+  }
+  for (const piece of collapse.debris) {
+    mix(Math.round(piece.x * 1000));
+    mix(Math.round(piece.y * 1000));
+    mix(Math.round(piece.z * 1000));
+    mix(piece.id);
+  }
+  return hash >>> 0;
+}
 
 test('a stacked stone pillar holds its own weight', () => {
   const scene = buildScene((w) => fillBox(w, STONE, 30, 30, 1, 8, Z));
@@ -29,6 +56,7 @@ test('a long timber cantilever sheds its far end', () => {
     for (let x = 41; x <= 50; x += 1) place(w, TIMBER, x, 4, Z);
   });
   assert.equal(scene.field.values[scene.world.indexOf(50, 4, Z)], 0, 'the far tip carries no load');
+
   const collapse = createCollapseSystem({ world: scene.world, field: scene.field, seed: 7 });
   collapse.refreshAll();
   const frames = settle(collapse);
@@ -52,9 +80,8 @@ test('the same cantilever in girders holds', () => {
 });
 
 test('a stepped stone arch holds where a flat slab of the same span falls', () => {
-  const span = 11;
   const leftPier = 41;
-  const rightPier = leftPier + span + 1;
+  const rightPier = leftPier + 12;
   const centre = Math.round((leftPier + rightPier) / 2);
 
   function buildPiers(w) {
@@ -137,27 +164,3 @@ test('a stability label reads like a player-facing verdict', () => {
   assert.match(stabilityLabel(12), /will fall/);
   assert.match(stabilityLabel(0), /will fall/);
 });
-
-/** Build a world with `build`, then solve its load field. */
-function buildScene(build) {
-  const world = createTestWorld(7);
-  build(world);
-  const field = solve(world);
-  return { world, field };
-}
-
-/** FNV-style digest over blocks, stability and surviving debris. */
-function digestOf(scene, collapse) {
-  let hash = 2166136261;
-  const mix = (value) => {
-    hash = Math.imul(hash ^ (value >>> 0), 16777619);
-  };
-  for (let i = 0; i < scene.world.data.length; i += 1) mix(scene.world.data[i] + scene.field.values[i] * 257);
-  for (const piece of collapse.debris) {
-    mix(Math.round(piece.x * 1000));
-    mix(Math.round(piece.y * 1000));
-    mix(Math.round(piece.z * 1000));
-    mix(piece.id);
-  }
-  return hash >>> 0;
-}

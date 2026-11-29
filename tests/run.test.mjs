@@ -4,7 +4,7 @@
 //
 // The bot does not pathfind and does not fake the rules: it mines real ore voxels from the seeded
 // world, forges real girders, lays a real deck through the player edit path (so the load rule sees
-// it), stands at each find, and stands at the beacon to deliver. Only walking is skipped.
+// it), stands at each find and stands at the beacon to deliver. Only walking is skipped.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -48,7 +48,7 @@ import { longestSurvivingSpan } from '../game/src/sim/span.js';
 import { createTremorSchedule } from '../game/src/sim/tremors.js';
 import { createCollapseSystem } from '../game/src/sim/collapse.js';
 
-/** Build the seeded valley as main.js does: terrain, solve, prune, finds, re-solve. */
+/** Build the seeded valley the way main.js does: terrain, solve, prune, finds, re-solve. */
 function buildValley(seed = 7) {
   const world = createWorld(seed);
   const info = generateWorld(world, seed);
@@ -267,7 +267,6 @@ test('a naive bot can mine, forge, bridge the chasm, take five finds and light t
   }
   assert.equal(run.carried, 5);
 
-  const atBeacon = { x: info.beacon.x, y: info.beacon.y, z: info.beacon.z };
   for (let delivery = 0; delivery < DELIVERIES_TO_WIN; delivery += 1) {
     const won = creditDelivery(run);
     assert.equal(won, delivery === DELIVERIES_TO_WIN - 1, `delivery ${delivery + 1}`);
@@ -285,7 +284,7 @@ test('a naive bot can mine, forge, bridge the chasm, take five finds and light t
   const beforePick = inventory.count(GIRDER);
   inventory.harvest(GIRDER, { natural: false });
   assert.equal(inventory.count(GIRDER), beforePick + 1);
-  void atBeacon;
+  void info;
 });
 
 test('a finished run earns a letter grade from its score', () => {
@@ -302,7 +301,7 @@ test('medals follow the span, the hearts and the clock, and a loss explains itse
   run.elapsed = 210;
   const earned = medalsFor(run);
   assert.equal(earned.length, 3);
-  assert.ok(earned.every((medal) => medal.earned));
+  assert.ok(earned.every((medal) => medal.awarded ?? medal.earned));
 
   run.endReason = 'Crushed by your own bridge';
   assert.match(lossExplanation(run), /9-block bridge/);

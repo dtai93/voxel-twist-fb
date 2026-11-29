@@ -1,7 +1,7 @@
 // The four screens that are not the game: title, pause, game over and victory, plus the note shown
 // when a browser refuses pointer lock. Plain DOM over the live canvas, so the real valley keeps
-// rendering behind them. The title is deliberately not a slab: the 3D hero shot carries the frame and
-// the text floats on its light edges.
+// rendering behind them. The title is deliberately not a slab: the 3D hero shot carries the frame
+// and the text floats on its light edges.
 //
 // This module owns the markup and wording; the loop owns when each screen shows and the numbers.
 

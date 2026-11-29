@@ -1,4 +1,4 @@
-// Pure decisions for the sound engine: no WebAudio, no DOM, so the tests can read them in Node.
+// Pure decisions for the sound engine: no WebAudio, no DOM, so the tests read them in Node.
 // Given a block kind or a surface, these answer what a hit should sound like — pitch, weight and
 // duration — and how loud the stone creak should be for a given stability. The engine only turns
 // these numbers into oscillators and noise.
@@ -42,9 +42,11 @@ export function placeCue(kindName) {
   return { pitch: strike.pitch * 1.7, gain: strike.gain * 0.7, noise: strike.noise * 0.6, duration: 0.05 };
 }
 
-/** A footstep on `surfaceName`; grass is a soft brush, stone a short tick, wood a knock. */
+/** A footstep on `surfaceName`; sod is a soft brush, stone a short tick, timber a knock. */
 export function stepCue(surfaceName) {
-  if (surfaceName === 'grass' || surfaceName === 'dirt') return { pitch: 120, gain: 0.045, noise: 0.9, duration: 0.045 };
+  if (surfaceName === 'grass' || surfaceName === 'dirt') {
+    return { pitch: 120, gain: 0.045, noise: 0.9, duration: 0.045 };
+  }
   if (surfaceName === 'timber' || surfaceName === 'bark' || surfaceName === 'flag') {
     return { pitch: 230, gain: 0.05, noise: 0.35, duration: 0.035 };
   }
@@ -68,8 +70,8 @@ export function muteLabel(muted) {
   return muted ? 'SOUND OFF (M)' : 'SOUND ON (M)';
 }
 
-/** How long a delivery chime holds before the next ring is added, in seconds. */
+/** The notes a delivery chime climbs through, one per stone delivered. */
 export function deliveryChord(count) {
-  const base = [523.25, 659.25, 783.99, 987.77, 1174.66];
-  return base.slice(0, Math.max(1, Math.min(base.length, count)));
+  const scale = [523.25, 659.25, 783.99, 987.77, 1174.66];
+  return scale.slice(0, Math.max(1, Math.min(scale.length, count)));
 }

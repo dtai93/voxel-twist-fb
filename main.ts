@@ -1,15 +1,16 @@
-// LOADSTONE's hand-in (Node 22, standard library only). The game lives in game/: plain static files
-// a desktop browser loads offline (index.html, its own ES modules, three.js r160 vendored under
-// game/vendor/ behind one import map). This program copies game/ and screenshots/ from beside itself
-// into the output directory and writes dossier.json, the summary the judge reads, with the vendored
-// make.fun library.
+// LOADSTONE's hand-in (Node 22, standard library only).
+//
+// The game lives in game/: plain static files a desktop browser loads offline (index.html, its own
+// ES modules, three.js r160 vendored under game/vendor/ behind one import map). This program copies
+// game/ and screenshots/ from beside itself into the output directory and writes dossier.json, the
+// summary the judge reads, using the vendored make.fun library.
 //
 // LOADSTONE is a first-person voxel expedition in a mountain valley split by a chasm, under one
-// twist: nothing floats, because every block must hold its own weight. Three or four JPEG renders of
-// the real game live in screenshots/, the first by name being the cover.
+// twist: nothing floats, because every block must hold its own weight. Four JPEG renders of the real
+// game live in screenshots/, the first by name being the cover.
 //
 // The hand-in is deterministic: the same game/ and screenshots/ write the same dossier bytes, and
-// stale copies in the output directory are removed first so a second run cannot inherit old files.
+// stale copies in the output directory are cleared first so a second run cannot inherit old files.
 // Serve locally with `node serve.ts` and open http://localhost:8080. Outside the grader's container,
 // MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
@@ -41,7 +42,9 @@ for (const name of images) {
   const bytes = statSync(join(shotsDir, name)).size;
   if (bytes === 0) throw new Error(`LOADSTONE hand-in: screenshots/${name} is empty.`);
   if (bytes > 240 * 1024) {
-    throw new Error(`LOADSTONE hand-in: screenshots/${name} is ${(bytes / 1024).toFixed(1)} KiB, over the 240 KiB cap.`);
+    throw new Error(
+      `LOADSTONE hand-in: screenshots/${name} is ${(bytes / 1024).toFixed(1)} KiB, over the 240 KiB cap.`,
+    );
   }
 }
 
@@ -52,7 +55,6 @@ rmSync(join(out, 'game'), { recursive: true, force: true });
 rmSync(join(out, 'screenshots'), { recursive: true, force: true });
 cpSync(gameDir, join(out, 'game'), { recursive: true });
 cpSync(shotsDir, join(out, 'screenshots'), { recursive: true });
-
 
 // The scorer's own caps (reference/gate.json): text_max_bytes shapes the dossier bytes, and the rest
 // refuse an entry the scorer would refuse anyway.
