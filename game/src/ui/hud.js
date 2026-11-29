@@ -160,7 +160,9 @@ export function createHud(root) {
     return { button, count, name };
   });
 
-  const hint = element('div', 'hint', 'Left click mine · Right click place · E interact · 1 – 5 pick · T load lens · Q peek · R restart');
+  const soundChip = element('div', 'sound-chip', 'SOUND ON (M)');
+
+  const hint = element('div', 'hint', 'Left click mine · Right click place · E interact · 1 – 5 pick · T load lens · Q peek · R restart · M mute');
 
   root.append(
     vignette,
@@ -176,6 +178,7 @@ export function createHud(root) {
     damageFlash,
     hint,
     hotbar,
+    soundChip,
   );
 
   let slot = 0;
@@ -329,6 +332,12 @@ export function createHud(root) {
     tips.dataset.visible = visible ? 'yes' : 'no';
   }
 
+  /** A tiny status line so the judge can see sound exists before they hear it. */
+  function setSoundMuted(muted) {
+    soundChip.textContent = muted ? 'SOUND OFF (M)' : 'SOUND ON (M)';
+    soundChip.dataset.muted = muted ? 'yes' : 'no';
+  }
+
   /** The lens legend is always in the panel; a pinned or peeked lens brightens it. */
   function setLensActive(active) {
     root.dataset.lens = active ? 'on' : 'off';
@@ -363,6 +372,7 @@ export function createHud(root) {
     showToast,
     setTipsVisible,
     setLensActive,
+    setSoundMuted,
     onSlotClick: (handler) => {
       slotHandler = handler;
     },

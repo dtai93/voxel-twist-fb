@@ -238,6 +238,14 @@
   .hearts { display: flex; gap: 4px; font-size: 26px; line-height: 1; }
   .heart { color: rgba(255, 240, 215, 0.18); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); }
   .heart[data-full="yes"] { color: #ff6f55; text-shadow: 0 0 12px rgba(255, 90, 60, 0.75); }
+  .sound-chip {
+    position: absolute; right: 20px; bottom: 26px; z-index: 2;
+    padding: 6px 12px; border-radius: 999px; background: rgba(20, 12, 8, 0.6);
+    border: 1px solid rgba(255, 190, 110, 0.28);
+    font-size: 13px; letter-spacing: 0.16em; color: rgba(255, 240, 215, 0.78);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+  }
+  .sound-chip[data-muted="yes"] { color: rgba(255, 170, 140, 0.8); }
   .hint {
     position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%);
     padding: 5px 13px; border-radius: 999px; background: rgba(20, 12, 8, 0.5);

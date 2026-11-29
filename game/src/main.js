@@ -59,6 +59,7 @@ import { createHud } from './ui/hud.js';
 import { createScreens } from './ui/screens.js';
 import { bearingToTarget } from './ui/compass.js';
 import { createControls } from './input/controls.js';
+import { createSoundEngine } from './audio/sound-engine.js';
 import { stageShot, frameTitleView } from './shots.js';
 
 const FIXED_STEP = 1 / 60;
@@ -96,6 +97,8 @@ world.takeDirtyChunks();
 
 const hud = createHud(hudRoot);
 const screens = createScreens(hudRoot);
+const sound = createSoundEngine();
+hud.setSoundMuted(false);
 
 const effects = createEffects({ scene: view.scene });
 const atmosphere = createAtmosphere({ scene: view.scene, world, sunDirection: SUN_DIRECTION });
@@ -167,7 +170,16 @@ hud.setHearts(run.hearts);
 hud.setInventory(inventory.rows());
 
 canvas.addEventListener('click', () => {
+  sound.start();
   if (phase === 'playing' && !controls.isLocked()) controls.requestLock();
+});
+// Browsers only allow audio after a gesture, so the first click or key press boots the engine.
+window.addEventListener('pointerdown', () => sound.start(), { once: true });
+window.addEventListener('keydown', (event) => {
+  if (event.code === 'KeyM' && !event.repeat) {
+    hud.setSoundMuted(sound.toggleMute());
+    sound.click();
+  }
 });
 window.addEventListener('resize', () => view.resize());
 
@@ -304,6 +316,7 @@ function takeDamage(reason, at = null) {
   if (phase !== 'playing' || run.status !== 'running') return;
   hud.flashDamage();
   effects.addShake(0.55);
+  sound.hurt();
   const ended = loseHeart(run, reason);
   hud.setHearts(run.hearts);
   hud.setScore(score(run));
@@ -320,10 +333,12 @@ function takeDamage(reason, at = null) {
 function endRun(result, reason) {
   run.longestSpan = Math.max(run.longestSpan, longestSurvivingSpan(world));
   if (result === 'won') {
+    sound.fanfare();
     const breakdown = scoreBreakdown(run);
     saveBestScore(breakdown.total);
     screens.setVictory({ breakdown, best: bestScore, seconds: breakdown.seconds });
   } else {
+    sound.defeat();
     const summary = gameOverSummary(run);
     saveBestScore(summary.score);
     screens.setGameOver({ ...summary, score: summary.score, best: bestScore, collected: run.collected });
@@ -353,13 +368,17 @@ function interact() {
       hud.setObjective(objectiveText(run));
       hud.showToast('Heartstone taken — carry it to the beacon.', 'good');
       effects.burst(taken.x, taken.y, taken.z, 12, 10);
+      sound.collect();
     }
     return;
   }
   if (atForge(info.forge, position)) {
     const result = inventory.forgeGirders();
     hud.setInventory(inventory.rows());
-    if (result.ironUsed > 0) hud.showToast(`Forge: ${result.ironUsed} iron → ${result.girders} girders.`, 'good');
+    if (result.ironUsed > 0) {
+      hud.showToast(`Forge: ${result.ironUsed} iron → ${result.girders} girders.`, 'good');
+      sound.forge();
+    }
     else hud.showToast('The forge is cold: mine ember ore for iron.', 'info');
     return;
   }
@@ -374,6 +393,7 @@ function interact() {
     beaconDisplay.setDelivered(run.delivered);
     tremors.setPressure(run.delivered);
     hud.setObjective(objectiveText(run));
+    sound.deliver(run.delivered);
     if (won) {
       endRun('won', 'The beacon burns');
     } else {
@@ -436,7 +456,9 @@ function updateInteraction(dt) {
   }
 
   // The aimed block's own load, and the ghost of what would go on the face under the crosshair.
-  hud.setStability(hit ? stabilityAt(field, hit.x, hit.y, hit.z) : null);
+  const aimedStability = hit ? stabilityAt(field, hit.x, hit.y, hit.z) : null;
+  hud.setStability(aimedStability);
+  sound.creak(aimedStability, dt);
   let ghostCell = null;
   let ghostValue = 0;
   if (hit) {
@@ -473,6 +495,7 @@ function updateInteraction(dt) {
       collapse.notifyEdit(hit.x, hit.y, hit.z);
       lens.invalidateCell(hit.x, hit.y, hit.z);
       effects.burst(hit.x, hit.y, hit.z, hit.block, 6);
+      sound.mine(blockKind(hit.block).key);
       miningKey = null;
       miningProgress = 0;
       hud.setMiningProgress(0);
@@ -506,6 +529,7 @@ function updateInteraction(dt) {
       }
       collapse.notifyEdit(px, py, pz);
       lens.invalidateCell(px, py, pz);
+      sound.place(blockKind(block).key);
       placeCooldown = PLACE_COOLDOWN;
     }
   }
@@ -531,6 +555,11 @@ function stepSimulation(dt) {
 
   tickRun(run, dt);
   stepPlayer(player, world, controls.readMovement(), dt);
+  const moving = player.onGround && Math.hypot(player.vx, player.vz) > 0.4;
+  if (moving) {
+    const under = world.get(Math.floor(player.x), Math.floor(player.y - 0.2), Math.floor(player.z));
+    sound.step(blockKind(under).key);
+  }
   checkVoidFall();
   if (run.status !== 'running' || phase !== 'playing') return;
 
@@ -547,6 +576,8 @@ function stepSimulation(dt) {
     lens.invalidateAll();
     effects.addShake(tremor.started ? 0.9 : 0.25);
     effects.triggerRumble(tremor.started ? 1 : 0.35);
+    if (tremor.started) sound.tremorStart();
+    if (tremor.ended) sound.tremorEnd();
     if (unsupported > 0) effects.addShake(Math.min(0.4, unsupported * 0.01));
   }
   if (tremor.ended) {
@@ -559,6 +590,7 @@ function stepSimulation(dt) {
   if (removed > 0) {
     lens.invalidateAll();
     effects.addShake(Math.min(0.5, removed * 0.012));
+    sound.crash();
   }
   syncLens(controls.isPeeking());
 
@@ -605,6 +637,7 @@ function frame(now) {
   lens.update(phase === 'playing' ? dt : 0, view.camera);
   beaconDisplay.update(dt);
   atmosphere.update(dt);
+  sound.update(dt);
   view.render();
 }
 
