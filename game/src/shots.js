@@ -366,7 +366,9 @@ function stageCollapseShot({
     loadFlow.rebuild(camera.position);
     loadFlow.update(0, camera, true);
     const joint = loadFlow.weakJoint ?? { x: towerX + 6.5, y: base + 7.5, z: CHASM_SHOT_Z, value: 4 };
-    weakCallout?.show(camera, joint, joint.value ?? 0);
+    // Drop the plate's foot to the broken pillar itself: the callout belongs on the joint the rule
+    // gave up on, not floating in the sky above the frame.
+    weakCallout?.show(camera, { x: joint.x, y: joint.y - 2.2, z: joint.z }, joint.value ?? 0);
   }
 
   run.hearts = 1;
