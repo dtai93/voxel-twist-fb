@@ -532,16 +532,32 @@
   .end-restart { margin: 14px 0 0; font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--amber); }
 
   /* Victory gives the right of the frame to the lit bridge; the card sits left. */
-  .screen-victory { justify-content: flex-start; }
-  .screen-victory .end-card { margin-left: 40px; max-width: 470px; padding: 16px 34px 16px; }
+  .screen-victory {
+    justify-content: flex-start; overflow: hidden;
+    background: linear-gradient(90deg, rgba(14, 8, 4, 0.78) 0%, rgba(14, 8, 4, 0.56) 34%, rgba(14, 8, 4, 0.14) 58%, rgba(14, 8, 4, 0.04) 100%);
+  }
+  /* The beacon answers: a warm bloom and a fan of light rays over the lit tower. */
+  .screen-victory::before {
+    content: ""; position: absolute; left: 67%; top: 13%; width: 560px; height: 560px;
+    transform: translateX(-50%); pointer-events: none; mix-blend-mode: screen; filter: blur(0.4px);
+    background: repeating-conic-gradient(from 188deg at 50% 36%, rgba(255, 224, 168, 0.34) 0deg 1.3deg, rgba(255, 220, 160, 0) 1.3deg 7deg);
+    -webkit-mask-image: radial-gradient(circle at 50% 36%, #000 4%, rgba(0, 0, 0, 0.7) 28%, transparent 66%);
+    mask-image: radial-gradient(circle at 50% 36%, #000 4%, rgba(0, 0, 0, 0.7) 28%, transparent 66%);
+  }
+  .screen-victory::after {
+    content: ""; position: absolute; left: 67%; top: 13%; width: 420px; height: 420px;
+    transform: translateX(-50%); pointer-events: none;
+    background: radial-gradient(circle at 50% 36%, rgba(255, 210, 138, 0.6) 0%, rgba(255, 170, 80, 0.24) 26%, transparent 60%);
+  }
+  .screen-victory .end-card { position: relative; z-index: 2; margin-left: 40px; max-width: 470px; padding: 16px 34px 16px; }
   .screen-victory .end-title { font-size: 34px; }
   .screen-victory .end-reason { margin-bottom: 6px; font-size: 14px; }
   .screen-victory .end-score { margin: 2px 0 8px; }
-  .screen-victory .end-score-value { font-size: 42px; }
+  .screen-victory .end-score-value { font-size: 46px; }
   .screen-victory .grade-letter { width: 46px; height: 46px; font-size: 30px; }
   .screen-victory .end-medals { margin: 2px auto 4px; }
   .screen-victory .score-table { gap: 2px; margin: 4px auto 2px; }
-  .screen-victory .score-row { font-size: 12px; padding-bottom: 2px; }
+  .screen-victory .score-row { font-size: 13.5px; padding-bottom: 2px; }
   .screen-victory .spark-line { height: 32px; }
   .screen-victory .end-restart { margin-top: 8px; }
 
