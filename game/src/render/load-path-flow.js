@@ -8,7 +8,7 @@
 // times a second (or whenever the load field changes), so a frame never pays for a full rescan.
 
 import * as THREE from 'three';
-import { gatherLoadPaths, loadPathColor, weakestJoint } from '../sim/load-path.js';
+import { computeLoadPaths, loadPathColor, weakestJoint } from '../sim/load-path.js';
 
 const MAX_PARTICLES = 1400;
 const PATH_REFRESH_SECONDS = 0.35;
@@ -211,7 +211,7 @@ export function createLoadPathFlow({ scene, world, field }) {
   }
 
   function rebuild(center) {
-    paths = gatherLoadPaths(world, field, center, { radius: 24, maxPaths: MAX_PATHS, maxSteps: 48 });
+    paths = computeLoadPaths(world, field, center, { radius: 24, maxPaths: MAX_PATHS, maxSteps: 48 });
     lastVersion = field.version;
     refreshTimer = PATH_REFRESH_SECONDS;
     weak = weakestJoint(paths);

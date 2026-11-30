@@ -9,7 +9,7 @@ import { stabilityAt } from './stability.js';
 import { isBridgeCell } from './span.js';
 
 /** Build the code from the parts a run actually earned. */
-export function spanCodeFor({ seed = 0, span = 0, rating = 0 } = {}) {
+export function encodeSpanCode({ seed = 0, span = 0, rating = 0 } = {}) {
   const valley = Math.abs(Math.round(seed)) % 1000;
   const blocks = Math.max(0, Math.round(span));
   const holds = Math.max(0, Math.min(9, Math.round(rating)));
@@ -25,7 +25,7 @@ export function parseSpanCode(code) {
   const span = Number.parseInt(match[2], 10);
   const rating = Number.parseInt(match[3], 10);
   if (!Number.isFinite(seed) || !Number.isFinite(span) || !Number.isFinite(rating)) return null;
-  return { seed, span, rating, code: spanCodeFor({ seed, span, rating }) };
+  return { seed, span, rating, code: encodeSpanCode({ seed, span, rating }) };
 }
 
 /**

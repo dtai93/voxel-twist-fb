@@ -22,7 +22,7 @@ export function loadRatingForSpan(span) {
 }
 
 /** The tag a good crossing earns. */
-export function certifiedLabel(span, rating = loadRatingForSpan(span)) {
+export function certifySpan(span, rating = loadRatingForSpan(span)) {
   return `CERTIFIED · SPAN ${span} · HOLDS ${rating} t`;
 }
 
@@ -192,7 +192,7 @@ export function createProofLoad({ speed = MULE_SPEED } = {}) {
       failureCell,
       label:
         state === 'certified'
-          ? certifiedLabel(span.span, rating)
+          ? certifySpan(span.span, rating)
           : state === 'failed'
             ? failedLabel(span.span)
             : span

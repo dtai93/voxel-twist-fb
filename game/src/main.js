@@ -73,7 +73,7 @@ import { createProofLoad, findProofSpan, spanEndNearPlayer } from './sim/proof-l
 import { createProofTag } from './ui/proof-tag.js';
 import { createScaffoldLedger } from './sim/scaffold.js';
 import { dailySeed, expeditionName } from './sim/naming.js';
-import { parseSpanCode, spanCodeFor, spanProfile, trailFor } from './sim/span-code.js';
+import { parseSpanCode, encodeSpanCode, spanProfile, trailFor } from './sim/span-code.js';
 import { contractRows, newlyCompleted } from './sim/contracts.js';
 import { zoneAt } from './sim/zones.js';
 import { createContractCard } from './ui/contract-card.js';
@@ -552,7 +552,7 @@ function endRun(result, reason) {
 
 /** The code this victory earns, printed on the card and put back on the HUD. */
 function finishSpanCode() {
-  spanCode = spanCodeFor({
+  spanCode = encodeSpanCode({
     seed,
     span: run.longestSpan || run.certifiedSpan || 0,
     rating: run.certifiedRating || 4,
@@ -683,7 +683,7 @@ function updateInteraction(dt) {
       ? `${blockKind(hit.block).name} · max span ${blockKind(hit.block).span} · ${Math.round(aimedStability)}% ${aimedStability < 20 ? 'will fall' : aimedStability < 62 ? 'barely holds' : 'holds'}`
       : null,
   );
-  sound.creak(aimedStability, dt);
+  sound.playStressCreak(aimedStability, dt);
   let ghostCell = null;
   let ghostValue = 0;
   if (hit) {

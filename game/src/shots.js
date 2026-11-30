@@ -4,13 +4,13 @@
 // player on a half-built span with the load lens on, `collapse` runs the real collapse system under a
 // tremor, and `gameover` / `victory` fill the real end screens from a real run state.
 
-import { AIR, GIRDER, LANTERN, STONE, TIMBER } from './sim/blocks.js';
-import { CHASM_CENTER_X, PLATEAU_HEIGHT } from './sim/worldgen.js';
+import { GIRDER, LANTERN, STONE, TIMBER } from './sim/blocks.js';
+import { findLip, buildBridgeStubs, buildCoverBridge, buildStoneArchBridge } from './shot-bridges.js';
 import { PLAYER_EYE_HEIGHT } from './sim/player.js';
 import { computeAllStability, predictStability, stabilityAt } from './sim/stability.js';
 import { lossExplanation, medalsFor, objectiveText, runGrade, score, scoreBreakdown } from './sim/run.js';
-import { certifiedLabel, loadRatingForSpan } from './sim/proof-load.js';
-import { spanCodeFor, spanProfile, trailFor } from './sim/span-code.js';
+import { certifySpan, loadRatingForSpan } from './sim/proof-load.js';
+import { encodeSpanCode, spanProfile, trailFor } from './sim/span-code.js';
 import { bearingToTarget } from './ui/compass.js';
 import { captionFor, createShotCaption } from './ui/shot-caption.js';
 
@@ -24,40 +24,6 @@ export function aimCamera(camera, from, to) {
   const dz = to.z - from.z;
   camera.position.set(from.x, from.y, from.z);
   camera.rotation.set(Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(-dx, -dz), 0);
-}
-
-/** Walk out from the canyon's middle until the first column back at plateau height: a rim. */
-function findLip(world, z, startX, direction) {
-  for (let step = 0; step < 26; step += 1) {
-    const x = startX + step * direction;
-    const top = world.topSolidY(x, z);
-    if (top >= PLATEAU_HEIGHT - 4) return { x, top };
-  }
-  return { x: startX, top: world.topSolidY(startX, z) };
-}
-
-/**
- * Two short girder stubs out over the chasm, one from each lip, with a lantern on the far end: the
- * unfinished span the player is meant to bridge. Anchored into solid ground, nothing floating.
- */
-function buildBridgeStubs(world) {
-  const startLip = findLip(world, CHASM_SHOT_Z, CHASM_CENTER_X, -1);
-  const farLip = findLip(world, CHASM_SHOT_Z, CHASM_CENTER_X, 1);
-  const y = startLip.top;
-
-  for (let i = 1; i <= 6; i += 1) {
-    const x = startLip.x + i;
-    if (world.get(x, y, CHASM_SHOT_Z) === AIR) world.set(x, y, CHASM_SHOT_Z, GIRDER);
-  }
-
-  const farY = farLip.top;
-  for (let i = 1; i <= 2; i += 1) {
-    const x = farLip.x - i;
-    if (world.get(x, farY, CHASM_SHOT_Z) === AIR) world.set(x, farY, CHASM_SHOT_Z, GIRDER);
-  }
-  world.set(farLip.x - 2, farY + 1, CHASM_SHOT_Z, LANTERN);
-
-  return { startLipX: startLip.x, startLipY: startLip.top, farLipX: farLip.x, farLipY: farLip.top };
 }
 
 /**
@@ -119,47 +85,7 @@ function setCoverMark(visible, hud) {
   if (goal) goal.style.display = visible ? 'none' : 'block';
 }
 
-/**
- * The cover's bridge: a slender girder trestle across the chasm, three wide, on one stone pier
- * rising from the canyon floor under its middle. Both ends are anchored on the rims, so the deck
- * holds under the real load rule and the mule can walk it. Built for the camera: the deck reads as a
- * line over the drop.
- */
-function buildCoverBridge(world) {
-  const z = CHASM_SHOT_Z;
-  const startLip = findLip(world, z, CHASM_CENTER_X, -1);
-  const farLip = findLip(world, z, CHASM_CENTER_X, 1);
-  const deck = Math.max(startLip.top, farLip.top);
-  const midX = Math.round((startLip.x + farLip.x) / 2);
-
-  let floor = 0;
-  for (let y = 1; y < deck; y += 1) {
-    if (world.solidAt(midX, y, z)) floor = y;
-  }
-  for (let y = floor + 1; y <= deck - 1; y += 1) {
-    for (let zz = z - 1; zz <= z + 1; zz += 1) world.set(midX, y, zz, STONE);
-  }
-
-  for (let x = startLip.x + 1; x <= farLip.x - 1; x += 1) {
-    for (let zz = z - 1; zz <= z + 1; zz += 1) {
-      if (world.get(x, deck, zz) === AIR) world.set(x, deck, zz, GIRDER);
-    }
-  }
-  for (const x of [startLip.x + 1, farLip.x - 1]) {
-    world.set(x, deck + 1, z - 1, LANTERN);
-    world.set(x, deck + 1, z + 1, LANTERN);
-  }
-  world.set(midX, deck + 1, z - 1, LANTERN);
-  return { x0: startLip.x + 1, x1: farLip.x - 1, deck, z, span: farLip.x - 1 - (startLip.x + 1) + 1 };
-}
-
-/**
- * The cover scene: an in-world action frame, not a menu. The finished trestle spans the gorge in
- * golden hour, the proof-load mule is halfway across with the CERTIFIED plate over its head, and the
- * weight-flow particles run down the deck into the canyon floor. The wordmark and the twist sit over
- * the sky, compact, so the bridge is the subject. The playable title menu still exists; it is simply
- * not the picture on the box.
- */
+/** The cover scene: the real fly-over frame with the HUD over it. */
 function stageTitleShot(context) {
   const {
     world, player, hud, camera, screens, field, run, inventory, beaconDisplay, info, quest,
@@ -207,7 +133,7 @@ function stageTitleShot(context) {
     { x: mulePoint.x + 1.6, y: mulePoint.y - 1.0, z: mulePoint.z - 1.4 },
   );
   const rating = loadRatingForSpan(span.span);
-  proofTag.show(certifiedLabel(span.span, rating), 'certified');
+  proofTag.show(certifySpan(span.span, rating), 'certified');
   camera.updateMatrixWorld();
   proofTag.place(camera, mule.eyePosition);
   loadFlow.setEnabled(true);
@@ -496,63 +422,6 @@ function stageGameOverShot({ world, player, hud, camera, screens, run, inventory
   return { name: 'gameover', reason: run.endReason, score: final, quest };
 }
 
-/**
- * A stone masonry bridge across the chasm at the shot's z: a wall rooted on the canyon floor, one
- * broad stepped arch, a four-deep deck and parapets. Every block is either carried from the floor or
- * within a short stone span of a pier, so the bridge holds under the real load rule.
- */
-function buildStoneArchBridge(world, field) {
-  const z = CHASM_SHOT_Z;
-  const startLip = findLip(world, z, CHASM_CENTER_X, -1);
-  const farLip = findLip(world, z, CHASM_CENTER_X, 1);
-  const deck = farLip.top;
-  const x0 = startLip.x + 1;
-  const x1 = farLip.x - 1;
-
-  // Record the floor under each column before the masonry goes up: afterwards topSolidY would answer
-  // with the wall's own crown and no arch could be cut.
-  const floors = new Map();
-  for (let x = x0; x <= x1; x += 1) floors.set(x, world.topSolidY(x, z - 1));
-
-  // The wall under the deck, one block thick at z - 1 (the face the camera sees).
-  for (let x = x0; x <= x1; x += 1) {
-    for (let y = floors.get(x) + 1; y <= deck - 1; y += 1) {
-      if (world.get(x, y, z - 1) === AIR) world.set(x, y, z - 1, STONE);
-    }
-  }
-
-  // One stepped arch cut from the masonry, piers left standing either side. The profile is the rows
-  // of stone kept under the deck per column: deepest at the haunches, one at the crown.
-  const archLeft = x0 + 3;
-  const archProfile = [10, 8, 6, 4, 6, 8, 10];
-  for (let i = 0; i < archProfile.length; i += 1) {
-    const x = archLeft + i;
-    const keep = archProfile[i];
-    // The arch is cut clean through both faces of the wall, so it reads from either bank.
-    for (const face of [z - 1, z + 1]) {
-      for (let y = floors.get(x) + 1; y <= deck - keep - 1; y += 1) world.set(x, y, face, AIR);
-      // A lantern set into the masonry at the arch springing traces the ring in amber.
-      const rim = deck - keep;
-      if (world.get(x, rim, face) === STONE) world.set(x, rim, face, LANTERN);
-    }
-  }
-
-  // A four-deep deck with a parapet on each outer edge.
-  for (let x = startLip.x; x <= farLip.x; x += 1) {
-    for (let zz = z - 2; zz <= z + 1; zz += 1) {
-      if (world.get(x, deck, zz) === AIR) world.set(x, deck, zz, STONE);
-    }
-    for (const edge of [z - 2, z + 1]) {
-      if (world.get(x, deck + 1, edge) === AIR) world.set(x, deck + 1, edge, STONE);
-    }
-  }
-  for (const x of [x0 + 1, x0 + 5, x1 - 1]) {
-    if (world.get(x, deck + 2, z + 1) === AIR) world.set(x, deck + 2, z + 1, LANTERN);
-  }
-  computeAllStability(field, { scale: 1 });
-  return { x0, x1, deck, z, span: x1 - x0 + 1 };
-}
-
 /** The victory scene: the stone arch, five lit rings and the real breakdown card. */
 function stageVictoryShot({
   world, player, hud, camera, screens, run, inventory, quest, info, beaconDisplay, field, seed = 7,
@@ -587,7 +456,7 @@ function stageVictoryShot({
   hud.setPrompt(null);
   beaconDisplay.setDelivered(5);
   const best = Math.max(breakdown.total + 120, 3186);
-  const spanCode = spanCodeFor({ seed, span: bridge.span, rating: 4 });
+  const spanCode = encodeSpanCode({ seed, span: bridge.span, rating: 4 });
   screens.setVictory({
     breakdown,
     best,

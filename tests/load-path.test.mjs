@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { AIR, GIRDER, STONE, TIMBER } from '../game/src/sim/blocks.js';
 import { createStabilityField, computeAllStability } from '../game/src/sim/stability.js';
 import {
-  gatherLoadPaths,
+  computeLoadPaths,
   loadPathColor,
   supportStep,
   traceSupportPath,
@@ -53,7 +53,7 @@ test('a span over air ends unanchored, and the weak joint is its last cell', () 
     for (let x = 41; x <= 46; x += 1) w.set(x, 4, Z, GIRDER);
     for (let x = 47; x <= 49; x += 1) w.set(x, 4, Z, TIMBER);
   });
-  const paths = gatherLoadPaths(world, field, { x: 46, y: 5, z: Z }, { radius: 10, maxPaths: 40 });
+  const paths = computeLoadPaths(world, field, { x: 46, y: 5, z: Z }, { radius: 10, maxPaths: 40 });
   assert.ok(paths.length >= 3, 'the laid span yields several paths');
   const weak = weakestJoint(paths);
   assert.ok(weak, 'a weak joint is found');
@@ -67,7 +67,7 @@ test('paths never loop and never start from generated terrain', () => {
     fillBox(w, STONE, 30, 30, 1, 6, Z);
     for (let x = 31; x <= 38; x += 1) w.set(x, 6, Z, GIRDER);
   });
-  const paths = gatherLoadPaths(world, field, { x: 35, y: 7, z: Z }, { radius: 12, maxPaths: 40 });
+  const paths = computeLoadPaths(world, field, { x: 35, y: 7, z: Z }, { radius: 12, maxPaths: 40 });
   for (const path of paths) {
     const keys = new Set(path.cells.map((cell) => `${cell.x},${cell.y},${cell.z}`));
     assert.equal(keys.size, path.cells.length, 'no cell appears twice');

@@ -100,7 +100,7 @@ export function createSoundEngine() {
     safe(() => voices.step(stepCue(surfaceName)));
   }
   /** Creaks are rate-limited so a failing bridge groans once, not sixty times a second. */
-  function creak(stability, dt) {
+  function playStressCreak(stability, dt) {
     creakTimer = Math.max(0, creakTimer - dt);
     const level = creakLevel(stability);
     if (level <= 0.08 || creakTimer > 0) return;
@@ -160,7 +160,7 @@ export function createSoundEngine() {
     mine,
     place,
     step,
-    creak,
+    playStressCreak,
     tremorStart,
     tremorEnd,
     crash,

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { AIR, GIRDER, STONE } from '../game/src/sim/blocks.js';
 import { computeAllStability, createStabilityField } from '../game/src/sim/stability.js';
 import {
-  certifiedLabel,
+  certifySpan,
   createProofLoad,
   failedLabel,
   findProofSpan,
@@ -48,7 +48,7 @@ test('a mule crosses a sound span and earns the CERTIFIED label', () => {
   assert.equal(done.state, 'certified');
   assert.equal(done.rating, loadRatingForSpan(11));
   assert.match(done.label, /CERTIFIED/);
-  assert.equal(done.label, certifiedLabel(11));
+  assert.equal(done.label, certifySpan(11));
 });
 
 test('losing a deck block under the mule fails the crossing', () => {
@@ -69,7 +69,7 @@ test('losing a deck block under the mule fails the crossing', () => {
 test('the rating grows with the span and the tag names both', () => {
   assert.equal(loadRatingForSpan(3), 1);
   assert.equal(loadRatingForSpan(13), 4);
-  assert.equal(certifiedLabel(13), 'CERTIFIED · SPAN 13 · HOLDS 4 t');
+  assert.equal(certifySpan(13), 'CERTIFIED · SPAN 13 · HOLDS 4 t');
 });
 
 test('the mule only starts from a span end within reach', () => {

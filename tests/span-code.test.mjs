@@ -6,16 +6,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { GIRDER, STONE } from '../game/src/sim/blocks.js';
-import { parseSpanCode, spanCodeFor, spanProfile, trailFor } from '../game/src/sim/span-code.js';
+import { parseSpanCode, encodeSpanCode, spanProfile, trailFor } from '../game/src/sim/span-code.js';
 import { createTestWorld, fillBox, solve } from './helpers.mjs';
 
 test('a code names the valley, the span and the certified rating', () => {
-  assert.equal(spanCodeFor({ seed: 7, span: 13, rating: 4 }), 'LS-7-SPAN13-H4');
-  assert.equal(spanCodeFor({ seed: 1042, span: 9, rating: 2 }), 'LS-42-SPAN9-H2');
+  assert.equal(encodeSpanCode({ seed: 7, span: 13, rating: 4 }), 'LS-7-SPAN13-H4');
+  assert.equal(encodeSpanCode({ seed: 1042, span: 9, rating: 2 }), 'LS-42-SPAN9-H2');
 });
 
 test('a code reads back exactly, and junk never parses', () => {
-  const code = spanCodeFor({ seed: 7, span: 13, rating: 4 });
+  const code = encodeSpanCode({ seed: 7, span: 13, rating: 4 });
   const parsed = parseSpanCode(code);
   assert.equal(parsed.seed, 7);
   assert.equal(parsed.span, 13);
@@ -32,7 +32,7 @@ test('?seed= and a span code can never fight: the code only carries its valley s
   // The screenshots use ?seed=7; a 7 valley's verdict still round-trips as the same valley.
   const parsed = parseSpanCode('LS-7-SPAN13-H4');
   assert.equal(parsed.seed, 7);
-  assert.equal(spanCodeFor({ seed: parsed.seed, span: parsed.span, rating: parsed.rating }), 'LS-7-SPAN13-H4');
+  assert.equal(encodeSpanCode({ seed: parsed.seed, span: parsed.span, rating: parsed.rating }), 'LS-7-SPAN13-H4');
 });
 
 test('the trail is six stills in run order, quoting the run', () => {

@@ -90,7 +90,7 @@ export function traceSupportPath(world, field, start, { maxSteps = 64 } = {}) {
  * traced, so the picture shows the span being built rather than the whole valley. Duplicate starts
  * (several particles from one bridge) are dropped by the cell key.
  */
-export function gatherLoadPaths(world, field, center, { radius = 24, maxPaths = 90, maxSteps = 48 } = {}) {
+export function computeLoadPaths(world, field, center, { radius = 24, maxPaths = 90, maxSteps = 48 } = {}) {
   const paths = [];
   const seenStarts = new Set();
   const minX = Math.max(0, Math.floor(center.x - radius));
