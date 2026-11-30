@@ -6,6 +6,7 @@
 
 import { GIRDER, LANTERN, STONE, TIMBER } from './sim/blocks.js';
 import { findLip, buildBridgeStubs, buildCoverBridge, buildStoneArchBridge } from './shot-bridges.js';
+import { CHASM_CENTER_X } from './sim/worldgen.js';
 import { PLAYER_EYE_HEIGHT } from './sim/player.js';
 import { computeAllStability, predictStability, stabilityAt } from './sim/stability.js';
 import { lossExplanation, medalsFor, objectiveText, runGrade, score, scoreBreakdown } from './sim/run.js';
@@ -112,25 +113,16 @@ function stageTitleShot(context) {
     proof.update(1 / 60, world, field);
   }
 
-  // The orbit: a low pass around the mule, not a fixed postcard. The frame is taken from one fixed
-  // bearing of that arc (deterministic, so the shot never moves between runs), south-west of the
-  // cargo and below the deck line, so the mule, its load and the drop under it all read at once.
   mule.begin(span, true);
   mule.update(0, proof, proof.snapshot());
   const mulePoint = mule.eyePosition ?? { x: (bridge.x0 + bridge.x1) / 2, y: bridge.deck + 0.6, z: bridge.z };
   const midX = Math.round((bridge.x0 + bridge.x1) / 2);
-  // A wider 3/4 bearing: the whole trestle crosses the chasm, the pier and the void under it read,
-  // and the mule's head and the CERTIFIED plate stay in frame.
-  const orbit = 0.72;
-  const orbitRadius = 15;
+  // A close, low three-quarter from the south bank, like the v2b cover: the deck fills the frame,
+  // the trough of the chasm sits under it, and the pier, mule and beacon stay in shot.
   aimCamera(
     camera,
-    {
-      x: mulePoint.x - Math.cos(orbit) * orbitRadius,
-      y: mulePoint.y + 6.2,
-      z: mulePoint.z + Math.sin(orbit) * orbitRadius,
-    },
-    { x: mulePoint.x + 1.6, y: mulePoint.y - 1.0, z: mulePoint.z - 1.4 },
+    { x: mulePoint.x - 10.5, y: mulePoint.y + 2.0, z: bridge.z + 9.5 },
+    { x: mulePoint.x, y: mulePoint.y - 0.2, z: bridge.z - 0.5 },
   );
   const rating = loadRatingForSpan(span.span);
   proofTag.show(certifySpan(span.span, rating), 'certified');
