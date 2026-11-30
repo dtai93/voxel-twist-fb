@@ -33,6 +33,14 @@ reason, the grade and the score. Winning prints a short Span Code (`LS-7-SPAN13-
 the HUD and the card, next to a six-still trail of the run and a stability sparkline of the deck you
 built; `?span=LS-7-SPAN13-H4` returns to that valley.
 
+## v3 polish
+
+- **Cover:** one split story frame — a certified span glowing green with the stone mule, beside a failing span glowing red with its blocks falling.
+- **Lens:** an “Add one pier” before/after inset and a small in-world held / working / will-fall legend beside the bridge.
+- **Collapse:** the WEAK POINT plate now sits on the breaking joint instead of floating in the sky.
+- **Victory:** a brighter right side and the lit beacon tower throwing light rays, with a size up on the score table.
+- **Docs:** [`docs/DESIGN.md`](docs/DESIGN.md) explains the load-path solver, proof load, span code and stability lens in one line each.
+
 ## Hand in
 
 ```sh
