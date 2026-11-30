@@ -279,6 +279,46 @@
   .weak-label { font-size: 14px; font-weight: 800; letter-spacing: 0.14em; color: #ffb9a0; }
   .weak-hint { font-size: 11px; letter-spacing: 0.06em; color: rgba(255, 226, 200, 0.85); }
 
+  /* The lens inset: the fix in one card. A red span with no support, and the same span with one
+     pillar under it glowing green. Staged only — normal play never shows this panel. */
+  .lens-inset {
+    position: fixed; left: 18px; top: 300px; z-index: 6; width: 310px; pointer-events: none;
+    display: none; padding: 10px 14px 12px; border-radius: 12px;
+    background: var(--panel-solid); border: 1px solid rgba(255, 190, 110, 0.4);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  }
+  body[data-scene="lens"] .lens-inset { display: block; }
+  .inset-title { font-size: 17px; line-height: 1; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; color: #ffd9a0; }
+  .pier-cases { display: flex; align-items: flex-end; gap: 10px; margin-top: 9px; }
+  .pier-case { flex: 1 1 0; min-width: 0; }
+  .pier-label { font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(255, 240, 215, 0.6); }
+  .pier-deck { display: flex; gap: 2px; margin-top: 4px; }
+  .pier-deck i { display: block; flex: 1 1 0; height: 9px; border-radius: 2px; }
+  .pier-deck-bad i { background: #e8684a; box-shadow: 0 0 8px rgba(232, 80, 50, 0.55); }
+  .pier-deck-good i { background: #62d98a; box-shadow: 0 0 8px rgba(90, 220, 130, 0.5); }
+  .pier-stack { position: relative; padding-bottom: 24px; }
+  .pier-post {
+    position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: 15px; height: 22px;
+    border-radius: 2px; background: #9a9484; box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.25), 0 0 8px rgba(255, 220, 170, 0.25);
+  }
+  .pier-arrow { padding-bottom: 26px; font-size: 22px; line-height: 1; color: rgba(255, 220, 170, 0.55); }
+  .pier-note { margin-top: 4px; font-size: 11px; line-height: 1.2; color: rgba(255, 240, 215, 0.75); }
+  .pier-note b { color: #ffbfa6; font-weight: 700; }
+  .pier-case-good .pier-note b { color: #9cf0b4; }
+
+  /* A tiny legend that rides in the frame beside the bridge, for a reader who skips the HUD. */
+  .lens-world-legend {
+    position: fixed; left: 50%; top: 45%; transform: translateX(-50%); z-index: 7; pointer-events: none;
+    display: none; align-items: center; gap: 12px; padding: 5px 12px; border-radius: 999px;
+    background: rgba(18, 11, 7, 0.78); border: 1px solid rgba(255, 190, 110, 0.35);
+    font-size: 13px; letter-spacing: 0.04em; color: rgba(255, 240, 215, 0.9); white-space: nowrap;
+  }
+  body[data-scene="lens"] .lens-world-legend { display: flex; }
+  .legend-pip { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+  .legend-pip-safe { background: #62d98a; box-shadow: 0 0 7px rgba(90, 220, 130, 0.7); }
+  .legend-pip-watch { background: #f0c75a; box-shadow: 0 0 7px rgba(240, 200, 90, 0.65); }
+  .legend-pip-falls { background: #e8684a; box-shadow: 0 0 7px rgba(232, 80, 50, 0.75); }
+
   /* Optional contracts sit under the goal panel, clear of the load rule on the right. */
   .contract-card {
     position: absolute; left: 18px; top: 214px; width: 286px; padding: 8px 12px 9px;
@@ -576,6 +616,31 @@
   <div class="cover-name">LOADSTONE</div>
   <div class="cover-twist">Nothing floats.</div>
   <div class="cover-sub">Every block must hold its own weight.</div>
+</div>
+<!-- Staged lens furniture: the one-pier fix and a small in-world legend. Hidden unless ?shot=lens. -->
+<div class="lens-inset" aria-hidden="true">
+  <div class="inset-title">Add one pier</div>
+  <div class="pier-cases">
+    <div class="pier-case pier-case-bad">
+      <div class="pier-label">Before</div>
+      <div class="pier-deck pier-deck-bad"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="pier-note"><b>no path</b> · red</div>
+    </div>
+    <div class="pier-arrow">›</div>
+    <div class="pier-case pier-case-good">
+      <div class="pier-label">After</div>
+      <div class="pier-stack">
+        <div class="pier-deck pier-deck-good"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="pier-post"></div>
+      </div>
+      <div class="pier-note"><b>+1 pillar</b> · held</div>
+    </div>
+  </div>
+</div>
+<div class="lens-world-legend" aria-hidden="true">
+  <span><i class="legend-pip legend-pip-safe"></i>held</span>
+  <span><i class="legend-pip legend-pip-watch"></i>working</span>
+  <span><i class="legend-pip legend-pip-falls"></i>will fall</span>
 </div>
 <div id="boot-error" class="boot-error" hidden></div>
 <script>
