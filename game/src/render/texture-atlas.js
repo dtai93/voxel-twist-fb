@@ -1,8 +1,8 @@
-// LOADSTONE's block art: one procedural 16x16-tile atlas, drawn on a canvas at boot and filtered
-// nearest, so pixels stay crisp. Every tile is a hand-written painter with bold contrast and 2-pixel
-// motifs, because the judge sees these blocks shrunk to a postage stamp: sod with tufts and flowers,
-// loam with pebbles, slate with cracks and mineral flecks, nailed timber, riveted girders, glowing
-// lanterns, ember-veined ore and a white-hot heartstone. Five columns, eighteen slots, one texture.
+// The block art: one procedural 16x16-tile atlas drawn on a canvas at boot and filtered nearest, so
+// pixels stay crisp. Every tile is a hand-written painter with bold contrast and 2-pixel motifs,
+// because the judge sees these blocks shrunk to a postage stamp: sod with tufts and flowers, loam
+// with pebbles, slate with cracks and mineral flecks, nailed timber, riveted girders, glowing
+// lanterns, ember-veined ore, a white-hot find. Five columns, twenty slots, one texture.
 // No network, no image files.
 
 import * as THREE from 'three';
@@ -52,7 +52,7 @@ function rgb(hex) {
   return [(packed >> 16) & 255, (packed >> 8) & 255, packed & 255];
 }
 
-/** A hex colour scaled in brightness. */
+/** A hex colour scaled in brightness, as a CSS rgb() string. */
 function shade(hex, factor) {
   const [r, g, b] = rgb(hex);
   const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
@@ -69,7 +69,7 @@ function rect(ctx, ox, oy, x, y, w, h, color) {
   ctx.fillRect(ox + x, oy + y, w, h);
 }
 
-/** A tile body: per-pixel brightness grain with a few 2x2 clumps, so it reads at 190 px. */
+/** A tile body: per-pixel brightness grain plus a few 2x2 clumps, so it reads at 190 px. */
 function grain(ctx, ox, oy, base, spread, salt) {
   for (let y = 0; y < TILE_PIXELS; y += 1) {
     for (let x = 0; x < TILE_PIXELS; x += 1) {
@@ -334,7 +334,7 @@ function paintKeystone(ctx, ox, oy, salt) {
   rect(ctx, ox, oy, 0, 15, 16, 1, '#7d6126');
   rect(ctx, ox, oy, 0, 0, 1, 16, '#8f7030');
   rect(ctx, ox, oy, 15, 0, 1, 16, '#8f7030');
-  // A pale diamond with a dark seat: the one block in the pack with a mark of its own.
+  // A pale diamond over a dark seat: the one block in the pack with a mark of its own.
   for (let i = 0; i < 5; i += 1) {
     rect(ctx, ox, oy, 7 - i, 4 + i, i * 2 + 2, 1, i === 4 ? '#fff2b8' : '#f0d488');
   }

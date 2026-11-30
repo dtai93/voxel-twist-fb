@@ -1,9 +1,9 @@
 // The builder's instrument: a lens painting every exposed block by how well it is held (green safe,
-// amber working, red about to drop), plus a ghost of the block under the aim with its predicted
-// stability. The tint is its own face mesh built one 16-cube chunk at a time, so it refreshes
-// incrementally: an edit dirties the chunks around it and the loop spends a few milliseconds a frame
-// rebuilding nearest-first. Turning the lens on never stalls a frame; the tint fills in. `rebuild`
-// forces the whole visible set at once, which the shot harness uses so a capture catches it complete.
+// amber working, red about to drop), plus a ghost of the block under the aim with its predicted load.
+// The tint is its own face mesh built one 16-cube chunk at a time, so it refreshes incrementally: an
+// edit dirties the chunks around it and the loop spends a few milliseconds a frame rebuilding
+// nearest-first. Turning the lens on never stalls a frame; the tint fills in. `rebuild` forces the
+// whole visible set at once, which the shot harness uses so a capture catches it complete.
 
 import * as THREE from 'three';
 import { AIR, isOpaque } from '../sim/blocks.js';
@@ -27,7 +27,7 @@ const FACES = [
   { normal: [0, 0, -1], corners: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]] },
 ];
 
-/** A stability 0..100 as a green -> amber -> red colour, each channel 0..1. */
+/** A load 0..100 as a green -> amber -> red colour, each channel 0..1. */
 export function stabilityColor(value) {
   const t = Math.max(0, Math.min(1, value / 100));
   const stops = [
@@ -64,7 +64,7 @@ export function createStabilityLens({ scene, world, field, labelRoot }) {
   group.visible = false;
   scene.add(group);
 
-  // An additive instrument glow: the tint brightens the block instead of washing it out, so a green
+  // Additive instrument glow: the tint brightens the block instead of washing it out, so a green
   // "held" span stays green and a red "falling" one burns even in direct golden sunlight.
   const material = new THREE.MeshBasicMaterial({
     vertexColors: true,
@@ -112,7 +112,7 @@ export function createStabilityLens({ scene, world, field, labelRoot }) {
     return `${cx},${cy},${cz}`;
   }
 
-  /** Build the tint for one chunk, or null when nothing in it is exposed near the camera. */
+  /** Build the tint for one chunk, or null when nothing in it is exposed within the radius. */
   function buildTint(cx, cy, cz, center) {
     const positions = [];
     const colors = [];
@@ -273,7 +273,7 @@ export function createStabilityLens({ scene, world, field, labelRoot }) {
     return { faces: faceCount, ms: performance.now() - started };
   }
 
-  /** Change the ghost preview: a cell (or null) and the stability a block there would have. */
+  /** Change the ghost preview: a cell (or null) and the load a block there would have. */
   function setGhost(cell, value) {
     ghostCell = cell ?? null;
     if (!ghostCell || !enabled) {

@@ -1,11 +1,11 @@
 // Everything around the blocks: a WebGL renderer, one perspective camera, a golden-hour sky dome
-// that follows the camera, warm distance fog, and the lights that give the valley its contrast. The
-// sun is low in the west, so every rim casts a warm face against cool shadow and the chasm reads.
-// Own shaders, no textures, no network.
+// that rides with the camera, warm distance fog and the lights that give the valley its contrast.
+// The sun sits low in the west, so every rim casts a warm face against cool shadow and the chasm
+// reads as depth rather than a hole. Own shaders, no textures, no network.
 
 import * as THREE from 'three';
 
-/** The sky's three stops, bottom to top: hot gold at the horizon, rose above it, deep blue at the top. */
+/** The sky's three stops, bottom to top: hot gold at the horizon, rose above, deep blue overhead. */
 const HORIZON_COLOR = 0xffc46b;
 const MID_COLOR = 0xff8f6e;
 const ZENITH_COLOR = 0x2b6fb5;
@@ -17,8 +17,8 @@ const FOG_COLOR = 0xf5b183;
 export const SUN_DIRECTION = new THREE.Vector3(0.62, 0.14, -0.45).normalize();
 
 /**
- * A huge inverted sphere with a horizon-to-zenith gradient, a broad warm glow and a hard sun disc.
- * No depth write and no fog, so it always sits behind the world; the loop keeps it on the camera.
+ * A huge inverted sphere with a horizon-to-zenith gradient, a broad warm band and a hard sun disc.
+ * No depth write and no fog, so it always sits behind the valley; the loop keeps it on the camera.
  */
 function createSkyDome() {
   const geometry = new THREE.SphereGeometry(300, 32, 20);
@@ -50,8 +50,8 @@ function createSkyDome() {
 
       void main() {
         vec3 direction = normalize(vDirection);
-        // Three bands: gold hugging the horizon, rose through the low sky, blue overhead.
         float height = clamp(direction.y, 0.0, 1.0);
+        // Three bands: gold at the horizon, rose through the low sky, blue overhead.
         vec3 color = mix(horizonColor, midColor, smoothstep(0.0, 0.16, height));
         color = mix(color, zenithColor, smoothstep(0.1, 0.62, height));
         // A hot band at the sun's azimuth even at eye level, so the horizon washes gold.
@@ -76,8 +76,8 @@ function createSkyDome() {
 }
 
 /**
- * Build the renderer, scene and camera for `canvas`, wire resizing, and return the handles the loop
- * needs.
+ * Build the renderer, scene and camera for `canvas`, wire resizing, and hand back the pieces the
+ * loop needs.
  */
 export function createRenderScene(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -99,7 +99,7 @@ export function createRenderScene(canvas) {
   const sky = createSkyDome();
   scene.add(sky);
 
-  // Warm sky bounce and a dark warm ground bounce: lit faces read gold, shade reads cool brown.
+  // Warm sky bounce over a dark warm ground bounce: lit faces read gold, shade reads cool brown.
   const hemi = new THREE.HemisphereLight(0xffe6c2, 0x5c4a3a, 1.5);
   scene.add(hemi);
 

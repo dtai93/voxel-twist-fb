@@ -1,5 +1,5 @@
-// Turns the voxel grid into three.js geometry, one 16-cube chunk at a time. A face is emitted only
-// when its neighbour does not hide it, and is painted from the atlas in texture-atlas.js. Every
+// Turns the block grid into three.js geometry one 16-cube chunk at a time. A face is emitted only
+// when its neighbour does not hide it and is painted from the atlas in texture-atlas.js. Every
 // vertex carries a face-direction shade and a three-sample ambient occlusion term, so sunlit tops
 // glow, shaded flanks fall to cool blue and corners read. Glass goes to a translucent group, glow
 // blocks to an unlit group, everything else to one opaque mesh. Rebuilds are incremental: the
@@ -12,8 +12,8 @@ import { TILE_RECTS, createTextureAtlas } from './texture-atlas.js';
 
 /**
  * The six cube faces: outward normal, the axis it faces along, four corners counter-clockwise seen
- * from outside, the atlas slot it samples (top/side/bottom) and its directional shade. The shades
- * are tuned for a low sun in the west: tops hot, east faces lit, west faces in cool shade.
+ * from outside, the atlas slot it samples (top/side/bottom) and its directional shade. Shades suit a
+ * low sun in the west: tops hot, east faces lit, west faces in cool shade.
  */
 const FACES = [
   { normal: [1, 0, 0], axis: 0, corners: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]], slot: 'side', shade: 1.02 },
@@ -71,7 +71,7 @@ function faceCountOf(buffers) {
 function pushFace(buffers, world, x, y, z, face, tileName, tint) {
   const rect = TILE_RECTS.get(tileName) ?? TILE_RECTS.get('stone');
   const base = buffers.positions.length / 3;
-  // A proof-load mule dips the cells under its feet; the field does not change, only the deck does.
+  // A proof-load mule dips the cells under its feet; the load field does not change, only the deck.
   const sag = world.sagAt(x, y, z);
   for (let corner = 0; corner < 4; corner += 1) {
     const offset = face.corners[corner];
@@ -143,7 +143,7 @@ export function buildChunkGeometry(world, cx, cy, cz) {
 }
 
 /**
- * Owns the meshes for the world: builds at boot, rebuilds only the chunks the world reports dirty,
+ * Owns the meshes for the valley: builds at boot, rebuilds only the chunks the world reports dirty,
  * and disposes replaced geometry. Each chunk becomes up to three meshes sharing one material per
  * group. Vertex colours multiply into the atlas, which is what gives the golden-hour contrast.
  */

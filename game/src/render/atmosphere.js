@@ -1,7 +1,7 @@
-// Golden-hour atmosphere around the valley: slow drifting cloud banks high over the gorge, floating
-// dust motes catching the sun, and a scatter of fireflies hanging in the warm air above the far
-// plateau. Everything is typed arrays and instanced/point geometry updated in place: no per-frame
-// allocation, no textures, no network.
+// Golden-hour air around the valley: slow drifting cloud banks high over the gorge, sunlit dust
+// motes, and fireflies hanging in the warm air above the far plateau. Everything is typed arrays and
+// instanced/point geometry updated in place: no per-frame allocation, no textures from disk, no
+// network.
 
 import * as THREE from 'three';
 
@@ -17,7 +17,7 @@ function hash(index, salt) {
 }
 
 /**
- * Build clouds, dust and fireflies around a world of `size` (the 96-cube valley). Returns
+ * Build clouds, dust and fireflies over a valley of `world.width` x `world.depth`. Returns
  * `update(dt)`; the caller runs it every frame with the real delta.
  */
 export function createAtmosphere({ scene, world, sunDirection }) {
@@ -125,8 +125,8 @@ export function createAtmosphere({ scene, world, sunDirection }) {
   scene.add(fireflies);
 
   // ---- Crepuscular shafts: soft warm beams fanning down from the sun, kept inside the existing
-  // green-gold palette. Sprites always face the camera, so a shaft reads at any angle, and the whole
-  // fan is built once and never updated.
+  // green-gold palette. Sprites always face the camera, so a shaft reads at any angle; the fan is
+  // built once and never updated.
   const shaftCanvas = document.createElement('canvas');
   shaftCanvas.width = 64;
   shaftCanvas.height = 256;
@@ -137,7 +137,7 @@ export function createAtmosphere({ scene, world, sunDirection }) {
   shaftGradient.addColorStop(1, 'rgba(255,180,100,0)');
   shaftCtx.fillStyle = shaftGradient;
   shaftCtx.fillRect(0, 0, 64, 256);
-  // Fade the shaft's left and right edges too, so it reads as a beam rather than a bright rectangle.
+  // Fade the left and right edges too, so it reads as a beam rather than a bright rectangle.
   const edgeGradient = shaftCtx.createLinearGradient(0, 0, 64, 0);
   edgeGradient.addColorStop(0, 'rgba(0,0,0,0)');
   edgeGradient.addColorStop(0.35, 'rgba(255,255,255,0.85)');

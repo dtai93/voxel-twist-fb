@@ -1,9 +1,9 @@
 // The stone mule: a little cargo walker built from the same voxel language as the valley — a grey
-// stone body with rust straps, four stiff legs, a wooden pack of girders and one warm amber eye.
-// It walks the length of a proof span, bobbing with each step; on a certified run it stops at the
-// far end and flares its eye; on a failed one it drops into the chasm, tipping as it goes.
+// stone body with rust straps, four stiff legs, a wooden pack of girders and one warm amber eye. It
+// walks the length of a proof span, bobbing with each step; on a certified run it stops at the far
+// end and flares its eye; on a failed one it drops into the chasm, tipping as it goes.
 //
-// Pure presentation: sim/proof-load.js owns the walk and the verdict, this module only reacts.
+// Presentation only: sim/proof-load.js owns the walk and the verdict, this module just reacts.
 
 import * as THREE from 'three';
 
@@ -27,7 +27,7 @@ function box(width, height, depth, color, { emissive = 0, emissiveIntensity = 0,
   );
 }
 
-/** Build the mule. Its origin sits between its feet, so position it on the deck's top face. */
+/** Build the mule. Its origin sits between its feet, so place it on the deck's top face. */
 export function createProofMule({ scene }) {
   const group = new THREE.Group();
   group.name = 'proof-load-mule';

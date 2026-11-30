@@ -1,7 +1,7 @@
-// What a structural failure looks like and feels like: dust puffs where a block breaks, tumbling
-// debris cubes for everything the collapse system has in the air, screen shake that builds during a
-// tremor, and a hook for the rumble sound. Visual only: nothing here feeds back into the simulation.
-// All randomness is a counter hash, so the same collapse throws the same dust.
+// What a structural failure looks and feels like: dust puffs where a block breaks, tumbling debris
+// cubes for everything the collapse system has in the air, screen shake that builds during a tremor,
+// and a hook for the rumble sound. Visual only — nothing here feeds back into the simulation. All
+// randomness is a counter hash, so the same collapse throws the same dust.
 
 import * as THREE from 'three';
 import { AIR, blockKind, colorToRgb } from '../sim/blocks.js';
@@ -18,7 +18,7 @@ function puffNoise(index, salt) {
 }
 
 /**
- * Create the effects rig around a scene: bursts, per-frame update, the camera shake offset and the
+ * Build the effects rig around a scene: bursts, a per-frame update, the camera shake offset and the
  * rumble listener list.
  */
 export function createEffects({ scene }) {
@@ -36,7 +36,7 @@ export function createEffects({ scene }) {
   debrisMesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
   scene.add(debrisMesh);
 
-  // Dust: one Points object with a fixed pool; dead motes are parked far below the world.
+  // Dust: one Points object over a fixed pool; dead motes are parked far below the valley.
   const dustPositions = new Float32Array(DUST_CAPACITY * 3);
   const dustColors = new Float32Array(DUST_CAPACITY * 3);
   dustPositions.fill(-9999);
@@ -92,7 +92,7 @@ export function createEffects({ scene }) {
     }
   }
 
-  /** A collapse event from sim/collapse.js: a block left the world. */
+  /** A collapse event from sim/collapse.js: a block left the valley. */
   function blockCollapsed(x, y, z, id) {
     burst(x, y, z, id, 4);
   }

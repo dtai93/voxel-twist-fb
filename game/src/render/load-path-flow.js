@@ -1,6 +1,6 @@
 // The twist turned into light: bright particles running along each block's supporting chain, from
-// the loaded block down through the structure to its anchor. Particles are green when the load is
-// comfortable, amber when the joint is working, and red and fast at a failing joint; a faint line
+// the loaded block down through the structure to its anchor. Particles are green where the load is
+// comfortable, amber where the joint is working, red and fast at a failing joint; a faint line
 // underneath shows the whole chain. The lens turns this on, so a player can see which block carries
 // which weight and exactly where a pillar belongs.
 //
@@ -14,7 +14,7 @@ const MAX_PARTICLES = 1400;
 const PATH_REFRESH_SECONDS = 0.35;
 const MAX_PATHS = 26;
 const PARTICLE_SIZE = 0.38;
-/** Particles ride a little above the block tops, or they would be hidden inside the structure. */
+/** Particles ride just above the block tops, or they would be hidden inside the structure. */
 const RIDE_HEIGHT = 1.14;
 
 /**
@@ -88,8 +88,8 @@ export function createLoadPathFlow({ scene, world, field }) {
   let particleCount = 0;
   let weak = null;
 
-  // Hairline cracks and a little dust on the joints that are about to give way: the warning that
-  // arrives before the drop. Both are rebuilt with the paths, not every frame.
+  // Hairline cracks and a little dust on the joints about to give way: the warning that arrives
+  // before the drop. Both are rebuilt with the paths, not every frame.
   const crackPositions = new Float32Array(MAX_PATHS * 6 * 3);
   const crackGeometry = new THREE.BufferGeometry();
   crackGeometry.setAttribute('position', new THREE.BufferAttribute(crackPositions, 3));
@@ -174,7 +174,7 @@ export function createLoadPathFlow({ scene, world, field }) {
       positions[at] = cell.x + 0.5 + (next.x - cell.x) * mix;
       positions[at + 1] = cell.y + RIDE_HEIGHT + (next.y - cell.y) * mix + Math.sin(clock * 5 + i * 1.7) * 0.16;
       positions[at + 2] = cell.z + 0.5 + (next.z - cell.z) * mix;
-      // The leading particles at a failing joint pulse brighter than the anchored tail.
+      // Particles near a failing joint pulse brighter than the anchored tail.
       const pulse = 0.82 + 0.18 * Math.sin(clock * 9 + progress * 12);
       colors[at] = Math.min(1, r * glow * pulse);
       colors[at + 1] = Math.min(1, g * glow * pulse);

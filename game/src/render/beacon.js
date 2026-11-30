@@ -1,7 +1,7 @@
-// The beacon's answer to progress: five rings around the far tower, dark until a heartstone is
-// handed over and then lit one by one, plus a soft column of light that grows with the count. At
-// full height it throws a broad additive glow into the sky, the brightest thing in the valley after
-// the sun. Pure decoration on top of the real beacon blocks; delivery logic never reads it.
+// The beacon's answer to progress: five rings around the far tower, dark until a find is handed
+// over and then lit one by one, plus a soft column of light that grows with the count. At full
+// height it throws a broad additive glow into the sky, the brightest thing in the valley after the
+// sun. Decoration on top of the real beacon blocks; delivery logic never reads it.
 
 import * as THREE from 'three';
 
@@ -24,7 +24,7 @@ function createColumnGradient() {
   return texture;
 }
 
-/** Build the beacon display at the world's beacon site and return its setters. */
+/** Build the beacon display at the world's beacon site and hand back its setters. */
 export function createBeaconDisplay({ scene, beacon }) {
   const group = new THREE.Group();
   group.name = 'beacon-rings';
@@ -48,7 +48,7 @@ export function createBeaconDisplay({ scene, beacon }) {
     rings.push(ring);
   }
 
-  // The column: an inner hot core and a wider soft sheath, both additive and unlit.
+  // The column: a hot inner core and a wider soft sheath, both additive and unlit.
   const gradient = createColumnGradient();
   const core = new THREE.Mesh(
     new THREE.CylinderGeometry(0.4, 0.56, 16, 14, 1, true),
