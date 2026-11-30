@@ -4,8 +4,8 @@
 // player on a half-built span with the load lens on, `collapse` runs the real collapse system under a
 // tremor, and `gameover` / `victory` fill the real end screens from a real run state.
 
-import { GIRDER, LANTERN, STONE, TIMBER } from './sim/blocks.js';
-import { findLip, buildBridgeStubs, buildCoverBridge, buildStoneArchBridge } from './shot-bridges.js';
+import { AIR, GIRDER, LANTERN, STONE, TIMBER } from './sim/blocks.js';
+import { findLip, buildBridgeStubs, buildCoverBridge, buildStorySpan, buildStoneArchBridge } from './shot-bridges.js';
 import { CHASM_CENTER_X } from './sim/worldgen.js';
 import { PLAYER_EYE_HEIGHT } from './sim/player.js';
 import { computeAllStability, predictStability, stabilityAt } from './sim/stability.js';
@@ -86,61 +86,92 @@ function setCoverMark(visible, hud) {
   if (goal) goal.style.display = visible ? 'none' : 'block';
 }
 
-/** The cover scene: the real fly-over frame with the HUD over it. */
+/**
+ * The cover scene: one frame split in two. Left, a girder span walked out from the west lip is
+ * certified and glows green, the stone mule mid-crossing. Right, a timber span from the east lip
+ * glows red, its outer half already cut loose and falling into the gorge.
+ */
 function stageTitleShot(context) {
   const {
     world, player, hud, camera, screens, field, run, inventory, beaconDisplay, info, quest,
-    lens, loadFlow, proof, mule, proofTag, weakCallout,
+    lens, loadFlow, proof, mule, proofTag, weakCallout, collapse, spanGlow,
   } = context;
   screens.setScreen(null);
   hud.setMode('playing');
-  const bridge = buildCoverBridge(world);
+
+  const held = buildCoverBridge(world);
+  const midX = Math.round((held.x0 + held.x1) / 2);
+  // The east half was built in timber and has now lost its anchor block: the run past the pier
+  // lets go and falls, while the west half stays certified.
+  for (let x = midX + 1; x <= held.x1; x += 1) {
+    for (let zz = held.z - 1; zz <= held.z + 1; zz += 1) world.set(x, held.deck, zz, TIMBER);
+  }
+  const failed = { x0: midX + 1, x1: held.x1, deck: held.deck, z: held.z };
   computeAllStability(field, { scale: 1 });
-  // The cover strains the whole trestle, not only the longest gap of air: walk the built deck from
-  // rim to rim so the plate reads SPAN 13 · HOLDS 4 t.
+  collapse.reset();
+  const cutX = held.x1 - 1;
+  for (let zz = held.z - 1; zz <= held.z + 1; zz += 1) world.set(cutX, held.deck, zz, AIR);
+  collapse.notifyEdit(cutX, held.deck, held.z);
+  for (let step = 0; step < 20; step += 1) collapse.update(1 / 60, null);
+  computeAllStability(field, { scale: 1 });
+
+  const heldCells = [];
+  for (let x = held.x0; x <= midX; x += 1) {
+    for (let zz = held.z - 1; zz <= held.z + 1; zz += 1) heldCells.push({ x, y: held.deck, z: zz });
+  }
   const span = {
     axis: 'x',
-    y: bridge.deck,
-    from: { x: bridge.x0, y: bridge.deck, z: bridge.z },
-    to: { x: bridge.x1, y: bridge.deck, z: bridge.z },
-    cells: Array.from({ length: bridge.span }, (_, i) => ({ x: bridge.x0 + i, y: bridge.deck, z: bridge.z })),
-    span: bridge.span,
+    y: held.deck,
+    from: { x: held.x0, y: held.deck, z: held.z },
+    to: { x: midX, y: held.deck, z: held.z },
+    cells: heldCells.filter((cell) => cell.z === held.z),
+    span: midX - held.x0 + 1,
   };
-
   proof.reset();
   proof.begin(span, 'from');
-  for (let step = 0; step < 240 && proof.snapshot().progress < 0.66; step += 1) {
+  for (let step = 0; step < 240 && proof.snapshot().progress < 0.62; step += 1) {
     proof.update(1 / 60, world, field);
   }
-
   mule.begin(span, true);
   mule.update(0, proof, proof.snapshot());
-  const mulePoint = mule.eyePosition ?? { x: (bridge.x0 + bridge.x1) / 2, y: bridge.deck + 0.6, z: bridge.z };
-  const midX = Math.round((bridge.x0 + bridge.x1) / 2);
-  // A close, low three-quarter from the south bank, like the v2b cover: the deck fills the frame,
-  // the trough of the chasm sits under it, and the pier, mule and beacon stay in shot.
+
+  // From the south-east, low: the deck runs diagonally across the frame, the held west half and
+  // its mule filling the left, the broken east end and its falling blocks filling the right.
   aimCamera(
     camera,
-    { x: mulePoint.x - 10.5, y: mulePoint.y + 2.0, z: bridge.z + 9.5 },
-    { x: mulePoint.x, y: mulePoint.y - 0.2, z: bridge.z - 0.5 },
+    { x: 52.5, y: held.deck + 6.2, z: held.z + 10 },
+    { x: 51.5, y: held.deck + 0.6, z: held.z },
   );
   const rating = loadRatingForSpan(span.span);
   proofTag.show(certifySpan(span.span, rating), 'certified');
   camera.updateMatrixWorld();
   proofTag.place(camera, mule.eyePosition);
-  loadFlow.setEnabled(true);
-  loadFlow.rebuild(camera.position);
-  loadFlow.update(0, camera, true);
-  // The WEAK POINT tag rides on the pier, where the load path runs out of hold.
-  weakCallout?.show(camera, { x: midX, y: bridge.deck, z: bridge.z }, stabilityAt(field, midX, bridge.deck, bridge.z));
-  if (weakCallout?.element) weakCallout.element.querySelector('.weak-hint').textContent = 'pillar here · on the pier';
-  // The cover keeps the real block colours; the weight flow and the CERTIFIED plate carry the twist.
+
+  // The story told in light: everything held is green, everything the rule let go is red. The
+  // falling blocks join the red side, so the failure reads even mid-air.
+  const red = collapse.debris.map((piece) => ({
+    x: Math.floor(piece.x),
+    y: Math.floor(piece.y),
+    z: Math.floor(piece.z),
+  }));
+  for (let x = failed.x0; x <= failed.x1; x += 1) {
+    for (let zz = failed.z - 1; zz <= failed.z + 1; zz += 1) {
+      if (world.get(x, failed.deck, zz) !== AIR) red.push({ x, y: failed.deck, z: zz });
+    }
+  }
+  spanGlow?.show([
+    { cells: heldCells, color: 0x1fc247, opacity: 0.42 },
+    { cells: red, color: 0xe82a10, opacity: 0.5 },
+  ]);
+
+  weakCallout?.hide();
   lens.setEnabled(false, camera);
   hud.setLensActive(false);
+  loadFlow.setEnabled(false);
 
-  player.x = bridge.x0 - 2;
-  player.y = bridge.deck + 2;
-  player.z = bridge.z + 9.5;
+  player.x = held.x0 - 2;
+  player.y = held.deck + 2;
+  player.z = held.z + 14;
   player.onGround = true;
 
   run.hearts = 2;
@@ -150,7 +181,7 @@ function stageTitleShot(context) {
   run.carried = 1;
   run.elapsed = 161;
   run.blocksPlaced = 148;
-  run.longestSpan = bridge.span;
+  run.longestSpan = span.span;
   inventory.add(GIRDER, 5);
   inventory.add(STONE, 9);
   inventory.add(TIMBER, 3);
@@ -168,12 +199,12 @@ function stageTitleShot(context) {
   return {
     name: 'title',
     cover: true,
-    bridge,
+    bridge: held,
     span: span.span,
-    rating: loadRatingForSpan(span.span),
+    rating,
+    falling: collapse.debris.length,
     proofState: proof.snapshot().state,
-    loadPaths: loadFlow.pathCount,
-    twist: 'stone mule mid-crossing on a certified trestle',
+    twist: 'one certified span holds, one failed span falls',
     quest,
   };
 }
@@ -478,10 +509,11 @@ function stageVictoryShot({
  * produces a valid screenshot instead of a blank page.
  */
 export function stageShot(name, context) {
-  const { world, hud, camera, field, lens, loadFlow, weakCallout } = context;
+  const { world, hud, camera, field, lens, loadFlow, weakCallout, spanGlow } = context;
   setCoverMark(false, hud);
   document.body.dataset.scene = '';
   weakCallout?.hide();
+  spanGlow?.hide();
   const contractCard = document.querySelector('.contract-card');
   if (contractCard) contractCard.hidden = true;
   if (field) computeAllStability(field, { scale: 1 });

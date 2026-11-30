@@ -79,6 +79,7 @@ import { zoneAt } from './sim/zones.js';
 import { createContractCard } from './ui/contract-card.js';
 import { createWeakCallout } from './ui/weak-callout.js';
 import { createBeaconDisplay } from './render/beacon.js';
+import { createSpanGlow } from './render/span-glow.js';
 import { createAtmosphere } from './render/atmosphere.js';
 import { createHud } from './ui/hud.js';
 import { createScreens } from './ui/screens.js';
@@ -154,6 +155,7 @@ let proofTipClock = 0;
 let proofHinted = false;
 const collapse = createCollapseSystem({ world, field, seed, onEvent: handleCollapseEvent });
 const beaconDisplay = createBeaconDisplay({ scene: view.scene, beacon: info.beacon });
+const spanGlow = createSpanGlow({ scene: view.scene });
 let tremors = createTremorSchedule();
 
 let run = createRunState(info.spawn);
@@ -997,6 +999,7 @@ if (shotName) {
     effects,
     tremors,
     beaconDisplay,
+    spanGlow,
     seed,
   });
   chunks.update(world.takeDirtyChunks());

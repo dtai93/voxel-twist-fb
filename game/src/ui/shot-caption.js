@@ -3,7 +3,7 @@
 // so it cannot clutter the HUD during a real run.
 
 const SCENE_CAPTIONS = {
-  title: 'The stone mule carries a proof load across the gorge — nothing floats',
+  title: 'The certified span holds; the span with no load path falls — nothing floats',
   lens: 'Bridge stability glows green to red: the red span will fall',
   collapse: 'BRIDGE FAILED — the span lets go in slow motion',
 };

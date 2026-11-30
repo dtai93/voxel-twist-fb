@@ -39,9 +39,36 @@ export function buildBridgeStubs(world) {
   return { startLipX: startLip.x, startLipY: startLip.top, farLipX: farLip.x, farLipY: farLip.top };
 }
 
+/**
+ * One half of the cover's split story: a span walked out from a lip, as many blocks as asked, at the
+ * chasm's deck height. `direction` -1 builds from the west lip eastward, +1 the reverse.
+ */
+export function buildStorySpan(world, z, direction, length, kind = GIRDER) {
+  const west = findLip(world, z, CHASM_CENTER_X, -1);
+  const east = findLip(world, z, CHASM_CENTER_X, 1);
+  const deck = Math.max(west.top, east.top);
+  const first = direction < 0 ? west.x + 1 : east.x - 1;
+  const cells = [];
+  for (let i = 0; i < length; i += 1) {
+    const x = first + direction * i;
+    for (let zz = z - 1; zz <= z + 1; zz += 1) {
+      if (world.get(x, deck, zz) === AIR) world.set(x, deck, zz, kind);
+      cells.push({ x, y: deck, z: zz });
+    }
+    if (i % 3 === 0 && world.get(x, deck + 1, z - 1) === AIR) world.set(x, deck + 1, z - 1, LANTERN);
+  }
+  return {
+    x0: Math.min(first, first + direction * (length - 1)),
+    x1: Math.max(first, first + direction * (length - 1)),
+    deck,
+    z,
+    span: length,
+    cells,
+  };
+}
+
 /** The cover's girder trestle on one stone pier. */
-export function buildCoverBridge(world) {
-  const z = CHASM_SHOT_Z;
+export function buildCoverBridge(world, z = CHASM_SHOT_Z) {
   const startLip = findLip(world, z, CHASM_CENTER_X, -1);
   const farLip = findLip(world, z, CHASM_CENTER_X, 1);
   const deck = Math.max(startLip.top, farLip.top);
