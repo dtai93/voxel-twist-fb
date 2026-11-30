@@ -1,15 +1,15 @@
 // The scenes behind ?shot=. Each starts from the seeded valley, applies a fixed set of edits and a
 // fixed camera, and returns what it staged, so a screenshot is identical on every run. They are not
-// paintings: `title` puts the real menu over a fixed frame of the same fly-over, `lens` stands the
-// player on a half-built span with the load lens on and a real HUD, `collapse` runs the real collapse
-// system under a tremor, and `gameover` / `victory` fill the real end screens from a real run state.
+// paintings: `title` puts the real HUD over a fixed frame of the same fly-over, `lens` stands the
+// player on a half-built span with the load lens on, `collapse` runs the real collapse system under a
+// tremor, and `gameover` / `victory` fill the real end screens from a real run state.
 
 import { AIR, GIRDER, LANTERN, STONE, TIMBER } from './sim/blocks.js';
 import { CHASM_CENTER_X, PLATEAU_HEIGHT } from './sim/worldgen.js';
 import { PLAYER_EYE_HEIGHT } from './sim/player.js';
 import { computeAllStability, predictStability, stabilityAt } from './sim/stability.js';
 import { lossExplanation, medalsFor, objectiveText, runGrade, score, scoreBreakdown } from './sim/run.js';
-import { certifiedLabel, findProofSpan, loadRatingForSpan } from './sim/proof-load.js';
+import { certifiedLabel, loadRatingForSpan } from './sim/proof-load.js';
 import { bearingToTarget } from './ui/compass.js';
 import { captionFor, createShotCaption } from './ui/shot-caption.js';
 
@@ -60,13 +60,13 @@ function buildBridgeStubs(world) {
 }
 
 /**
- * The title camera: a slow orbit over the gorge looking down the canyon toward the far beacon. The
- * shot calls it with time 0; the live menu calls it with a growing clock.
+ * The live title camera: a slow orbit over the gorge looking down the canyon toward the far beacon.
+ * The shot calls it with time 0; the menu calls it with a growing clock.
  */
 export function frameTitleView(camera, world, time = 0) {
-  // The hero shot: high over the south-west lip, both plateaus and the chasm in one frame, the
-  // beacon tower on the right and the low sun in the sky above the valley. A slight drift keeps it
-  // alive behind the menu without moving the composition.
+  // High over the south-west lip, both plateaus and the chasm in one frame, the beacon tower on the
+  // right and the low sun above the valley. A slight drift keeps it alive behind the menu without
+  // moving the composition.
   const sway = Math.sin(time * 0.16) * 1.6;
   const lift = Math.sin(time * 0.23) * 0.9;
   aimCamera(camera, { x: 22 + sway, y: 50 + lift, z: 80 - sway * 0.4 }, { x: 60, y: 48, z: 34 });
@@ -109,7 +109,7 @@ function dressHud(hud, run, inventory) {
   hud.setTipsVisible(run.elapsed < 60);
 }
 
-/** Show or hide the cover wordmark, and hide the goal panel the HUD controls inline for it. */
+/** Show or hide the cover wordmark, and the goal panel the HUD controls inline for it. */
 function setCoverMark(visible, hud) {
   const mark = document.getElementById('cover-mark');
   if (mark) mark.hidden = !visible;
@@ -119,9 +119,10 @@ function setCoverMark(visible, hud) {
 }
 
 /**
- * The cover's bridge: a slender girder trestle across the chasm, three wide, one stone pier rising
- * from the canyon floor under its middle. Ends anchored on both rims, so it holds under the real
- * load rule and the mule can walk it. Built for the camera: the deck reads as a line over the drop.
+ * The cover's bridge: a slender girder trestle across the chasm, three wide, on one stone pier
+ * rising from the canyon floor under its middle. Both ends are anchored on the rims, so the deck
+ * holds under the real load rule and the mule can walk it. Built for the camera: the deck reads as a
+ * line over the drop.
  */
 function buildCoverBridge(world) {
   const z = CHASM_SHOT_Z;
@@ -152,11 +153,11 @@ function buildCoverBridge(world) {
 }
 
 /**
- * The cover scene: an in-world action frame, not a menu. The finished stone arch spans the gorge in
+ * The cover scene: an in-world action frame, not a menu. The finished trestle spans the gorge in
  * golden hour, the proof-load mule is halfway across with the CERTIFIED plate over its head, and the
- * weight-flow particles run down the arch into the canyon floor. The wordmark and the twist sit over
- * the sky, compact, so the bridge is the subject. The playable title menu still exists in the game;
- * it is simply no longer the picture on the box.
+ * weight-flow particles run down the deck into the canyon floor. The wordmark and the twist sit over
+ * the sky, compact, so the bridge is the subject. The playable title menu still exists; it is simply
+ * not the picture on the box.
  */
 function stageTitleShot(context) {
   const {
@@ -167,8 +168,8 @@ function stageTitleShot(context) {
   hud.setMode('playing');
   const bridge = buildCoverBridge(world);
   computeAllStability(field, { scale: 1 });
-  // The cover strains the whole trestle, not only the longest piston of air: walk the built deck
-  // from rim to rim so the plate reads SPAN 13 · HOLDS 4 t.
+  // The cover strains the whole trestle, not only the longest gap of air: walk the built deck from
+  // rim to rim so the plate reads SPAN 13 · HOLDS 4 t.
   const span = {
     axis: 'x',
     y: bridge.deck,
@@ -240,7 +241,7 @@ function stageTitleShot(context) {
     rating: loadRatingForSpan(span.span),
     proofState: proof.snapshot().state,
     loadPaths: loadFlow.pathCount,
-    twist: 'stone mule mid-crossing on a certified arch',
+    twist: 'stone mule mid-crossing on a certified trestle',
     quest,
   };
 }
@@ -275,7 +276,7 @@ function stageLensShot(context) {
   const ghostCell = { x: bridge.startLipX + 11, y: deck, z };
   const ghostValue = predictStability(field, ghostCell.x, ghostCell.y, ghostCell.z, TIMBER);
 
-  // A three-quarter view from above the near lip: the whole span crosses the gorge in one diagonal,
+  // A three-quarter view from above the near lip: the whole span crosses the gorge on one diagonal,
   // the drop opens on the left, and the failing timber tip with its red ghost hangs over air.
   placePlayer(player, camera, bridge.startLipX - 1, deck + 1, z + 5, -1.1, -0.2, 1);
   aimCamera(
@@ -597,8 +598,8 @@ export function stageShot(name, context) {
     staged = stageTitleShot(context);
   }
 
-  // Every judged frame carries one plain sentence, so a reader who has never played still knows
-  // what they are looking at. This bar exists only in the staged shots.
+  // Every judged frame carries one plain sentence, so a reader who has never played still knows what
+  // they are looking at. This bar exists only in the staged shots.
   document.body.dataset.scene = name;
   const caption = createShotCaption(hud.root);
   const sceneName = name === 'play' ? 'lens' : name;

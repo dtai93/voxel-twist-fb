@@ -1,17 +1,16 @@
-// LOADSTONE's hand-in (Node 22, standard library only).
+// LOADSTONE's hand-in: Node 22, standard library only, no build step anywhere.
 //
-// The game lives in game/: plain static files a desktop browser loads offline (index.html, its own
-// ES modules, three.js r160 vendored under game/vendor/ behind one import map). This program copies
-// game/ and screenshots/ from beside itself into the output directory and writes dossier.json, the
-// summary the judge reads, using the vendored make.fun library.
+// game/ holds the game as static files a desktop browser loads offline: index.html, its own ES
+// modules, and three.js r160 vendored under game/vendor/ behind a single import map. Beside this file
+// sit the screenshots the judge looks at. This program clears any earlier output, copies game/ and
+// screenshots/ into the output directory, and writes dossier.json with the vendored make.fun
+// library, which is the only thing the scorer actually reads.
 //
-// LOADSTONE is a first-person voxel expedition in a mountain valley split by a chasm, under one
-// twist: nothing floats, because every block must hold its own weight. Four JPEG renders of the real
-// game live in screenshots/, the first by name being the cover.
+// Two runs over the same inputs must produce the same bytes, so the output directory is emptied of
+// its game/ and screenshots/ copies first: a leftover screenshot would break the four-image cap and a
+// leftover module would make two hand-ins differ.
 //
-// The hand-in is deterministic: the same game/ and screenshots/ write the same dossier bytes, and
-// stale copies in the output directory are cleared first so a second run cannot inherit old files.
-// Serve locally with `node serve.ts` and open http://localhost:8080. Outside the grader's container,
+// To play it locally, `node serve.ts` and open http://localhost:8080. Outside the grader's container
 // MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
@@ -25,7 +24,8 @@ const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 const gameDir = join(here, 'game');
 const shotsDir = join(here, 'screenshots');
 
-// Check the two inputs the dossier is made of before writing anything.
+// Check both inputs before writing anything: a hand-in without a game or a cover is worse than a
+// loud failure here.
 if (!existsSync(join(gameDir, 'index.html'))) {
   throw new Error('LOADSTONE hand-in: game/index.html is missing; the game was not copied.');
 }
@@ -49,8 +49,6 @@ for (const name of images) {
 }
 
 mkdirSync(out, { recursive: true });
-// Old copies must not survive under a new run: an extra screenshot would break the four-image cap,
-// and a stale game file would make two hand-ins differ.
 rmSync(join(out, 'game'), { recursive: true, force: true });
 rmSync(join(out, 'screenshots'), { recursive: true, force: true });
 cpSync(gameDir, join(out, 'game'), { recursive: true });
