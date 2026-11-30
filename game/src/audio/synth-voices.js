@@ -1,8 +1,8 @@
-// The voices of the valley, synthesised on the fly with WebAudio. Nothing is loaded and nothing is
-// fetched: every sound is an oscillator, a filtered noise burst and an envelope built from the cue
-// numbers in sound-cues.js. Each function returns quickly, so a busy frame never waits on audio.
+// The voices of the valley, synthesised on the fly. Nothing is loaded and nothing is fetched: every
+// sound is an oscillator, a filtered noise burst and an envelope built from the cue numbers in
+// sound-cues.js. Each function returns immediately, so a busy frame never waits on audio.
 
-/** A small deterministic noise buffer, built once per context: the base of thunks, crashes and steps. */
+/** A small deterministic noise buffer, built once per context: the base of thunks, crashes, steps. */
 function createNoiseBuffer(context, seconds = 1.2) {
   const length = Math.max(1, Math.floor(context.sampleRate * seconds));
   const buffer = context.createBuffer(1, length, context.sampleRate);
@@ -15,7 +15,7 @@ function createNoiseBuffer(context, seconds = 1.2) {
   return buffer;
 }
 
-/** One shaped oscillator: a quick attack, exponential decay, optional pitch slide. */
+/** One shaped oscillator: a quick attack, an exponential decay, optional pitch slide. */
 function tone(context, destination, options) {
   const {
     frequency,
@@ -59,7 +59,7 @@ function noiseBurst(context, destination, buffer, options) {
 
 /**
  * Build every one-shot voice against `context` and `destination`. The engine owns the destination
- * (a master gain), so muting is one gain change rather than a bookkeeping job per node.
+ * (a master gain), so muting is one gain change rather than bookkeeping per node.
  */
 export function createSynthVoices(context, destination) {
   const noise = createNoiseBuffer(context);
@@ -122,7 +122,7 @@ export function createSynthVoices(context, destination) {
       noiseBurst(context, destination, noise, { gain: 0.12, duration: 0.28, filter: 1500, type: 'bandpass', delay: 0.03 });
     },
 
-    /** Picking up a heartstone: a clean two-note lift. */
+    /** Taking a find: a clean two-note lift. */
     collect() {
       tone(context, destination, { frequency: 659.25, type: 'sine', gain: 0.16, duration: 0.22 });
       tone(context, destination, { frequency: 987.77, type: 'sine', gain: 0.14, duration: 0.34, delay: 0.08 });
@@ -149,7 +149,7 @@ export function createSynthVoices(context, destination) {
       tone(context, destination, { frequency: 210, type: 'triangle', gain: 0.12, duration: 0.28, slideTo: 96 });
     },
 
-    /** Winning fanfare: a rising major arpeggio, then a held chord. */
+    /** Winning fanfare: a rising arpeggio, then a held chord. */
     fanfare() {
       const melody = [523.25, 659.25, 783.99, 1046.5];
       melody.forEach((frequency, index) => {

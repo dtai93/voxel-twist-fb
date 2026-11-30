@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 
-/** Create the tag once; `update` projects it over a world point each frame. */
+/** Create the tag once; `place` projects it over a world point each frame. */
 export function createProofTag(root) {
   const element = document.createElement('div');
   element.className = 'proof-tag';

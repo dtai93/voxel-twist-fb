@@ -1,8 +1,8 @@
-// The one door the game knocks on for sound. It owns the lazy AudioContext (created on the first
+// The one door the game knocks on for sound. It owns the lazy AudioContext (built on the first
 // click, because browsers refuse audio before a gesture), the master gain, the mute state and the
-// rate limits that keep a collapsing bridge from turning into a wall of noise. Every call is wrapped
-// so a browser without WebAudio, or a context that fails to start, leaves the game completely silent
-// but completely playable.
+// rate limits that keep a collapsing bridge from turning into a wall of noise. Every call is wrapped,
+// so a browser without WebAudio, or a context that fails to start, leaves the game silent but fully
+// playable.
 //
 // The twist is audible: creak(stability) groans louder as a block loses its hold, and the ambient
 // pad opens up while tremors are close.
@@ -64,7 +64,7 @@ export function createSoundEngine() {
     return true;
   }
 
-  /** Wrap every voice so one bad node can never break the frame. */
+  /** Wrap every voice so one bad node can never break a frame. */
   function safe(fn) {
     if (!started || muted || !context || context.state !== 'running') return;
     try {
@@ -74,7 +74,7 @@ export function createSoundEngine() {
     }
   }
 
-  /** Master mute, toggled by M; lowers the pad so mute is immediate. */
+  /** Master mute, toggled by M; drops the pad too so mute is immediate. */
   function setMuted(next) {
     muted = Boolean(next);
     if (master) master.gain.setTargetAtTime(muted ? 0 : MASTER_VOLUME, context.currentTime, 0.03);

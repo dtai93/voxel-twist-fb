@@ -1,6 +1,6 @@
 // The compass: a small dial whose arrow points from the player's view toward the current objective
-// (the nearest find, or the beacon once the finds are in hand). It is DOM like the rest of the HUD;
-// the game loop hands it a screen angle, where 0 points ahead and positive is to the right.
+// (the nearest find, or the beacon once the finds are in hand). DOM like the rest of the HUD; the
+// loop hands it a screen angle, where 0 points ahead and positive is to the right.
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -9,7 +9,7 @@ function element(tag, className, text) {
   return node;
 }
 
-/** Build the compass inside a HUD root and return the setters the loop uses. */
+/** Build the compass inside a HUD root and hand back the setters the loop uses. */
 export function createCompass(root) {
   const wrap = element('div', 'compass');
   const ring = element('div', 'compass-ring');

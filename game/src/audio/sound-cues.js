@@ -1,10 +1,10 @@
-// Pure decisions for the sound engine: no WebAudio, no DOM, so the tests read them in Node.
-// Given a block kind or a surface, these answer what a hit should sound like — pitch, weight and
-// duration — and how loud the stone creak should be for a given stability. The engine only turns
-// these numbers into oscillators and noise.
+// The decisions behind every sound, with no WebAudio and no DOM, so the tests can read them in
+// Node. Given a block kind or a surface, these answer what a hit should sound like — pitch, weight,
+// duration — and how loud the stone creak should be at a given load. The engine only turns these
+// numbers into oscillators and noise.
 //
-// The twist is audible here: creakLevel() rises as a block's stability falls, so a failing span
-// groans before it drops, and mineCue() is heavier for stone than for timber.
+// The twist is audible here: creakLevel() rises as a block's hold falls, so a failing span groans
+// before it drops, and mineCue() is heavier for slate than for timber.
 
 /** How each material rings when struck: base pitch in Hz, weight 0..1, and noise 0..1. */
 const MATERIAL_VOICES = {
@@ -42,7 +42,7 @@ export function placeCue(kindName) {
   return { pitch: strike.pitch * 1.7, gain: strike.gain * 0.7, noise: strike.noise * 0.6, duration: 0.05 };
 }
 
-/** A footstep on `surfaceName`; sod is a soft brush, stone a short tick, timber a knock. */
+/** A footstep on `surfaceName`; sod is a soft brush, slate a short tick, timber a knock. */
 export function stepCue(surfaceName) {
   if (surfaceName === 'grass' || surfaceName === 'dirt') {
     return { pitch: 120, gain: 0.045, noise: 0.9, duration: 0.045 };
@@ -54,7 +54,7 @@ export function stepCue(surfaceName) {
   return { pitch: 180, gain: 0.055, noise: 0.5, duration: 0.04 };
 }
 
-/** 0 when a block is solid, up to 1 as it loses its hold: the creak's volume and rate. */
+/** 0 while a block is solid, rising to 1 as it loses its hold: the creak's volume and rate. */
 export function creakLevel(stability) {
   if (!Number.isFinite(stability)) return 0;
   return Math.max(0, Math.min(1, (46 - stability) / 46));

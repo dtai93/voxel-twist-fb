@@ -1,6 +1,6 @@
 // One large line of text for the judge-facing screenshots, written for a reader who has never seen
-// the game. It only ever appears in the staged shots (the ?shot= harness calls show()), never in
-// normal play, so it cannot clutter the HUD during a real run.
+// the game. It only appears in staged shots (the ?shot= harness calls show()), never in normal play,
+// so it cannot clutter the HUD during a real run.
 
 const SCENE_CAPTIONS = {
   title: 'The stone mule carries a proof load across the gorge — nothing floats',
@@ -28,14 +28,14 @@ export function createShotCaption(root) {
   bar.hidden = true;
   root.appendChild(bar);
 
-  function show(text) {
-    bar.textContent = text;
-    bar.hidden = false;
-  }
-
-  function hide() {
-    bar.hidden = true;
-  }
-
-  return { element: bar, show, hide };
+  return {
+    element: bar,
+    show(text) {
+      bar.textContent = text;
+      bar.hidden = false;
+    },
+    hide() {
+      bar.hidden = true;
+    },
+  };
 }

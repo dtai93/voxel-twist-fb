@@ -1,10 +1,10 @@
 // The in-game furniture, drawn with plain DOM over the canvas. Two large, always-visible panels
 // carry the whole game state so it still reads when the picture is shrunk:
 //   top left  — the goal: heartstones big, five pips, a progress bar and the score.
-//   top right — the twist: the load rule, an arc gauge for the stability of what is being aimed at,
-//               the tremor countdown with its bar, and the lens legend.
-// Alongside them: crosshair, mining meter, hotbar with finite counts, compass, prompt, toasts, tips
-// and the damage flash. The projected "will fall" label lives in the lens, not here, so a verdict is
+//   top right — the twist: the load rule, an arc gauge for the load of what is being aimed at, the
+//               tremor countdown with its bar, and the lens legend.
+// Around them: crosshair, mining meter, hotbar with finite counts, compass, prompt, toasts, tips and
+// the damage flash. The projected "will fall" label belongs to the lens, not here, so a verdict is
 // never printed twice. No three.js: swatches read block definitions only.
 
 import { PLACEABLE_KINDS, blockKind } from '../sim/blocks.js';
@@ -27,7 +27,7 @@ function element(tag, className, text) {
   return node;
 }
 
-/** Build the HUD inside `root` and return the setters the game loop uses. */
+/** Build the HUD inside `root` and hand back the setters the loop uses. */
 export function createHud(root) {
   root.className = 'hud';
   root.dataset.mode = 'title';
@@ -125,7 +125,7 @@ export function createHud(root) {
   const miningFill = element('span');
   mining.appendChild(miningFill);
 
-  // Hearts live bottom-left, next to the hotbar, where the eye already is.
+  // Hearts live bottom-left, beside the hotbar, where the eye already is.
   const hearts = element('div', 'hearts');
   const heartPips = Array.from({ length: MAX_HEARTS }, () => {
     const pip = element('span', 'heart', '♥');
@@ -255,7 +255,7 @@ export function createHud(root) {
     carrying.dataset.carrying = carried > 0 ? 'yes' : 'no';
   }
 
-  /** The five hotbar rows: name, count, and whether the pack can afford one. */
+  /** The hotbar rows: name, count, and whether the pack can afford one. */
   function setInventory(rows) {
     rows.forEach((row, index) => {
       const entry = slots[index];
@@ -273,7 +273,7 @@ export function createHud(root) {
   }
 
   /**
-   * Drive the arc gauge from the stability of the aimed block (null = nothing aimed at). The big
+   * Drive the arc gauge from the load of the aimed block (null = nothing aimed at). The big
    * percentage and the verdict live here, in the panel; the world-projected label is the lens's.
    */
   function setStability(value) {

@@ -3,7 +3,7 @@
 // rendering behind them. The title is deliberately not a slab: the 3D hero shot carries the frame
 // and the text floats on its light edges.
 //
-// This module owns the markup and wording; the loop owns when each screen shows and the numbers.
+// This module owns markup and wording; the loop owns when each screen shows and the numbers on it.
 
 import { TWIST_SENTENCE } from './hud.js';
 

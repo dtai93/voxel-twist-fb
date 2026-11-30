@@ -1,7 +1,7 @@
 // Player input: pointer lock on the canvas, mouse look accumulated as deltas the simulation applies
 // to yaw and pitch, WASD/sprint/jump held state, left and right mouse for mine and place, digits and
-// the wheel for the hotbar, T and Q for the lens, E to interact, R to restart. No three.js and no
-// world access: the loop pulls input and hands it to the simulation.
+// the wheel for the hotbar, T and Q for the lens, E to interact, F for the proof load, R to restart.
+// No three.js and no world access: the loop pulls input and hands it to the simulation.
 
 const MOUSE_SENSITIVITY = 0.0023;
 const LOOK_LIMIT = Math.PI / 2 - 0.02;
@@ -12,9 +12,9 @@ const MOVE_KEYS = new Set([
 ]);
 
 /**
- * Wire the DOM listeners once and return the state object the loop reads. `onSlot` fires when a
- * hotbar index is chosen with a digit, `onSlotStep` for the wheel, `onToggleLens` for T,
- * `onProofLoad` for F.
+ * Wire the DOM listeners once and return the state the loop reads. `onSlot` fires when a hotbar
+ * index is chosen with a digit, `onSlotStep` for the wheel, `onToggleLens` for T, `onInteract` for E
+ * and `onProofLoad` for F.
  */
 export function createControls(canvas, {
   onSlot = () => {},
@@ -159,7 +159,7 @@ export function createControls(canvas, {
     return held.has('KeyQ');
   }
 
-  /** Mouse-look pixels since the last call, then clear them. */
+  /** Mouse-look pixels since the last call; clears them. */
   function takeLook() {
     const delta = { x: lookDelta.x, y: lookDelta.y };
     lookDelta.x = 0;
