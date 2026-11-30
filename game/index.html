@@ -441,6 +441,28 @@
     letter-spacing: 0.12em; box-shadow: 0 0 22px rgba(255, 190, 90, 0.45);
   }
   .certified-stamp[hidden] { display: none; }
+  /* The run's fingerprint and its six stills, under the score on the victory card. */
+  .end-code {
+    margin: -4px auto 8px; font-family: ui-monospace, Consolas, monospace; font-size: 12px;
+    letter-spacing: 0.16em; color: rgba(255, 220, 160, 0.9);
+  }
+  .end-code[hidden] { display: none; }
+  .end-trail { display: flex; gap: 4px; justify-content: center; margin: 2px 0 8px; }
+  .end-trail[hidden] { display: none; }
+  .trail-cell {
+    flex: 1 1 0; min-width: 0; padding: 3px 2px 4px; border-radius: 4px;
+    border: 1px solid rgba(255, 190, 110, 0.28); background: rgba(255, 180, 90, 0.06);
+    border-top: 2px solid rgba(255, 190, 110, calc(0.2 + 0.7 * var(--step, 0.5)));
+    display: flex; flex-direction: column; gap: 1px; text-align: center;
+  }
+  .trail-label { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255, 240, 215, 0.7); }
+  .trail-detail { font-size: 10px; color: rgba(255, 235, 200, 0.95); }
+  .end-spark { margin: 0 auto 8px; max-width: 330px; }
+  .end-spark[hidden] { display: none; }
+  .spark-line { width: 100%; height: 46px; display: block; }
+  .spark-base { stroke: rgba(255, 240, 215, 0.16); stroke-width: 1; }
+  .spark-poly { fill: none; stroke: #ffce74; stroke-width: 2; stroke-linejoin: round; filter: drop-shadow(0 0 5px rgba(255, 170, 70, 0.55)); }
+  .spark-note { font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255, 240, 215, 0.5); }
   .end-grade { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 2px 0 6px; }
   .grade-letter {
     display: inline-grid; place-items: center; width: 58px; height: 58px; border-radius: 12px;
@@ -468,7 +490,17 @@
 
   /* Victory gives the right of the frame to the lit bridge; the card sits left. */
   .screen-victory { justify-content: flex-start; }
-  .screen-victory .end-card { margin-left: 44px; max-width: 480px; }
+  .screen-victory .end-card { margin-left: 40px; max-width: 470px; padding: 16px 34px 16px; }
+  .screen-victory .end-title { font-size: 34px; }
+  .screen-victory .end-reason { margin-bottom: 6px; font-size: 14px; }
+  .screen-victory .end-score { margin: 2px 0 8px; }
+  .screen-victory .end-score-value { font-size: 42px; }
+  .screen-victory .grade-letter { width: 46px; height: 46px; font-size: 30px; }
+  .screen-victory .end-medals { margin: 2px auto 4px; }
+  .screen-victory .score-table { gap: 2px; margin: 4px auto 2px; }
+  .screen-victory .score-row { font-size: 12px; padding-bottom: 2px; }
+  .screen-victory .spark-line { height: 32px; }
+  .screen-victory .end-restart { margin-top: 8px; }
 
   /* The cover frame's wordmark: compact, top-left, over the action instead of a menu behind it. */
   .cover-mark {
@@ -491,6 +523,10 @@
   body[data-shot="cover"] .shot-caption { bottom: 126px; font-size: 26px; white-space: normal; max-width: 62vw; }
   body[data-scene="victory"] .shot-caption, body[data-scene="gameover"] .shot-caption {
     top: 14px; bottom: auto; font-size: 24px;
+  }
+  /* On the victory frame the card owns the left, so the caption sits over the valley on the right. */
+  body[data-scene="victory"] .shot-caption {
+    left: auto; right: 22px; transform: none; max-width: 46vw; white-space: normal; text-align: right;
   }
   /* The collapse frame is one shout: the count of fallen blocks, in red, over the breaking span. */
   body[data-scene="collapse"] .shot-caption {

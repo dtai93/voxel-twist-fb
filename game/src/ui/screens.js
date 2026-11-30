@@ -164,6 +164,13 @@ export function createScreens(root) {
   const winStamp = element('div', 'certified-stamp', '');
   winStamp.hidden = true;
   winCard.append(winStamp);
+  // The run's fingerprint, and the six stills of how it went.
+  const winCode = element('div', 'end-code', '');
+  winCode.hidden = true;
+  winCard.append(winCode);
+  const winTrail = element('div', 'end-trail');
+  winTrail.hidden = true;
+  winCard.append(winTrail);
   const winScore = element('div', 'end-score');
   const winScoreValue = element('span', 'end-score-value', '0');
   const winBest = element('span', 'end-best', 'best 0');
@@ -174,8 +181,18 @@ export function createScreens(root) {
   winGrade.append(winGradeLetter, winGradeBlurb);
   const winMedals = element('div', 'end-medals');
   const winStats = element('div', 'score-table');
+  const winSpark = element('div', 'end-spark');
+  winSpark.hidden = true;
   const winRestart = element('p', 'end-restart', 'Press R to play again');
-  winCard.append(winScore, winGrade, winMedals, winStats, element('p', 'screen-twist', TWIST_SENTENCE), winRestart);
+  winCard.append(
+    winScore,
+    winGrade,
+    winMedals,
+    winStats,
+    winSpark,
+    element('p', 'screen-twist', TWIST_SENTENCE),
+    winRestart,
+  );
   victory.appendChild(winCard);
 
   // ---- Pointer-lock note --------------------------------------------------------------------
@@ -279,13 +296,16 @@ export function createScreens(root) {
   }
 
   /** Fill the victory card from the run module's breakdown, with grade and medals. */
-  function setVictory({ breakdown, best, seconds, grade, medals = [] }) {
+  function setVictory({ breakdown, best, seconds, grade, medals = [], spanCode = '', trail = [], spark = [] }) {
     if (breakdown.proofLoads > 0) {
       winStamp.textContent = `CERTIFIED · SPAN ${breakdown.certifiedSpan} · HOLDS 4 t`;
       winStamp.hidden = false;
     } else {
       winStamp.hidden = true;
     }
+    drawSpanCode(spanCode);
+    drawTrail(trail);
+    drawSpark(spark);
     winScoreValue.textContent = String(breakdown.total);
     winBest.textContent = `best ${best}`;
     winGradeLetter.textContent = grade?.grade ?? 'S';
@@ -301,6 +321,56 @@ export function createScreens(root) {
       statLine('Hearts lost', `${breakdown.heartsLost} × 120 = -${breakdown.heartPenalty}`),
       statLine('Score', String(breakdown.total)),
     );
+  }
+
+  /** The Span Code, printed under the stamp; hidden when the run has none. */
+  function drawSpanCode(code) {
+    winCode.textContent = code ? `Span Code ${code}` : '';
+    winCode.hidden = !code;
+  }
+
+  /** Six stills of the run, lit in order: deck, span, mule, stamp, hearts, beacon. */
+  function drawTrail(trail) {
+    if (trail.length === 0) {
+      winTrail.hidden = true;
+      return;
+    }
+    winTrail.hidden = false;
+    winTrail.replaceChildren(
+      ...trail.map((stage) => {
+        const cell = element('div', 'trail-cell');
+        cell.style.setProperty('--step', String(Math.round((stage.step ?? 0) * 100) / 100));
+        cell.append(element('span', 'trail-label', stage.label), element('span', 'trail-detail', stage.detail));
+        return cell;
+      }),
+    );
+  }
+
+  /** A small stability sparkline of the winning deck: green where it held, red near the brim. */
+  function drawSpark(values) {
+    if (values.length < 2) {
+      winSpark.hidden = true;
+      return;
+    }
+    winSpark.hidden = false;
+    const width = 320;
+    const height = 46;
+    const points = values
+      .map((value, index) => {
+        const x = (index / (values.length - 1)) * width;
+        const y = height - (Math.max(0, Math.min(100, value)) / 100) * (height - 6) - 3;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(' ');
+    // The chart is markup the HTML parser turns into real SVG nodes; no namespace URL in our code.
+    const frame = document.createElement('div');
+    frame.innerHTML = `<svg viewBox="0 0 ${width} ${height}" class="spark-line">
+      <line x1="0" y1="${height - 3}" x2="${width}" y2="${height - 3}" class="spark-base"></line>
+      <polyline points="${points}" class="spark-poly"></polyline>
+    </svg>`;
+    const svg = frame.firstElementChild;
+    const note = element('div', 'spark-note', `Deck stability ${Math.min(...values)}–${Math.max(...values)}%`);
+    winSpark.replaceChildren(svg, note);
   }
 
   /** The pointer-lock fallback note: shown only when a lock attempt was refused. */

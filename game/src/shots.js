@@ -10,6 +10,7 @@ import { PLAYER_EYE_HEIGHT } from './sim/player.js';
 import { computeAllStability, predictStability, stabilityAt } from './sim/stability.js';
 import { lossExplanation, medalsFor, objectiveText, runGrade, score, scoreBreakdown } from './sim/run.js';
 import { certifiedLabel, loadRatingForSpan } from './sim/proof-load.js';
+import { spanCodeFor, spanProfile, trailFor } from './sim/span-code.js';
 import { bearingToTarget } from './ui/compass.js';
 import { captionFor, createShotCaption } from './ui/shot-caption.js';
 
@@ -546,7 +547,7 @@ function buildStoneArchBridge(world, field) {
 
 /** The victory scene: the stone arch, five lit rings and the real breakdown card. */
 function stageVictoryShot({
-  world, player, hud, camera, screens, run, inventory, quest, info, beaconDisplay, field,
+  world, player, hud, camera, screens, run, inventory, quest, info, beaconDisplay, field, seed = 7,
 }) {
   const bridge = buildStoneArchBridge(world, field);
   run.status = 'won';
@@ -569,8 +570,8 @@ function stageVictoryShot({
 
   // South of the bridge and a little above it: the deck and its arch fill the lower left, the lit
   // tower stands clear of the card on the right.
-  const from = { x: bridge.x0 + 4, y: bridge.deck + 10, z: bridge.z + 26 };
-  const to = { x: bridge.x0 + 16, y: bridge.deck + 1, z: bridge.z - 1 };
+  const from = { x: bridge.x1 + 9, y: bridge.deck + 8, z: bridge.z + 19 };
+  const to = { x: bridge.x0 + 7, y: bridge.deck - 1.5, z: bridge.z - 2 };
   placePlayer(player, camera, from.x, from.y - PLAYER_EYE_HEIGHT, from.z, 0, 0, 4);
   aimCamera(camera, from, to);
 
@@ -578,12 +579,16 @@ function stageVictoryShot({
   hud.setPrompt(null);
   beaconDisplay.setDelivered(5);
   const best = Math.max(breakdown.total + 120, 3186);
+  const spanCode = spanCodeFor({ seed, span: bridge.span, rating: 4 });
   screens.setVictory({
     breakdown,
     best,
     seconds: breakdown.seconds,
     grade: runGrade(breakdown.total),
     medals: medalsFor(run),
+    spanCode,
+    trail: trailFor(run),
+    spark: spanProfile(world, field),
   });
   screens.setScreen('victory');
 
@@ -595,6 +600,7 @@ function stageVictoryShot({
     best,
     delivered: run.delivered,
     longestSpan: run.longestSpan,
+    spanCode,
   };
 }
 

@@ -73,6 +73,7 @@ import { createProofLoad, findProofSpan, spanEndNearPlayer } from './sim/proof-l
 import { createProofTag } from './ui/proof-tag.js';
 import { createScaffoldLedger } from './sim/scaffold.js';
 import { dailySeed, expeditionName } from './sim/naming.js';
+import { parseSpanCode, spanCodeFor, spanProfile, trailFor } from './sim/span-code.js';
 import { contractRows, newlyCompleted } from './sim/contracts.js';
 import { zoneAt } from './sim/zones.js';
 import { createContractCard } from './ui/contract-card.js';
@@ -95,7 +96,14 @@ const BEST_SCORE_KEY = 'loadstone.best';
 
 const params = new URLSearchParams(window.location.search);
 const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
-let seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 1_000_000);
+// ?span=LS-7-SPAN13-H4 restores the valley a code came from; ?seed= still wins nothing and is kept.
+const restoredSpan = parseSpanCode(params.get('span') ?? '');
+let seed = restoredSpan
+  ? restoredSpan.seed
+  : Number.isInteger(seedParam)
+    ? seedParam
+    : Math.floor(Math.random() * 1_000_000);
+let spanCode = restoredSpan ? restoredSpan.code : '';
 const shotName = params.get('shot');
 
 const canvas = document.getElementById('view');
@@ -303,7 +311,7 @@ let lastZone = '';
 /** Put the generated valley name on the HUD and the title, and the saved best beside them. */
 function applyExpeditionName() {
   const name = expeditionName(seed);
-  hud.setExpedition(name);
+  hud.setExpedition(spanCode ? `${name} · ${spanCode}` : name);
   screens.setExpedition(name);
   screens.setBest(bestScore);
   lastZone = '';
@@ -444,6 +452,7 @@ function restartRun() {
   hud.setPrompt(null);
   hud.setStability(null);
   tremors = createTremorSchedule();
+  spanCode = restoredSpan ? restoredSpan.code : '';
   run = createRunState(info.spawn);
   inventory = createInventory();
   placePlayerAt(info.spawn, -Math.PI / 2, -0.06);
@@ -514,6 +523,9 @@ function endRun(result, reason) {
       seconds: breakdown.seconds,
       grade: runGrade(breakdown.total),
       medals: medalsFor(run),
+      spanCode: finishSpanCode(),
+      trail: trailFor(run),
+      spark: spanProfile(world, field),
     });
   } else {
     sound.defeat();
@@ -536,6 +548,17 @@ function endRun(result, reason) {
   screens.setScreen(result === 'won' ? 'victory' : 'gameover');
   if (document.pointerLockElement === canvas) document.exitPointerLock();
   hud.showToast(result === 'won' ? 'The beacon burns.' : reason, result === 'won' ? 'good' : 'bad');
+}
+
+/** The code this victory earns, printed on the card and put back on the HUD. */
+function finishSpanCode() {
+  spanCode = spanCodeFor({
+    seed,
+    span: run.longestSpan || run.certifiedSpan || 0,
+    rating: run.certifiedRating || 4,
+  });
+  applyExpeditionName();
+  return spanCode;
 }
 
 function positionCameraAtEye() {
