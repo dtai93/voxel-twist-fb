@@ -343,6 +343,10 @@ function stageLensShot(context) {
   loadFlow.update(0, camera, true);
   hud.setLensActive(true);
   weakCallout.show(camera, loadFlow.weakJoint, loadFlow.weakJoint?.value ?? 0);
+  if (weakCallout?.element) {
+    const hint = weakCallout.element.querySelector('.weak-hint');
+    if (hint) hint.textContent = `BREAKS IN: 2 blocks · ${Math.max(0, Math.round(loadFlow.weakJoint?.value ?? 0))}% hold`;
+  }
   if (lens.label) lens.label.hidden = true;
   screens.setScreen(null);
 

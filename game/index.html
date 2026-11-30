@@ -264,6 +264,9 @@
   .damage-flash.is-hit { animation: damage-hit 0.42s ease-out; }
   @keyframes damage-hit { 0% { opacity: 0.95; } 100% { opacity: 0; } }
 
+  body[data-scene="lens"] .weak-callout { padding: 8px 16px 9px; border-width: 2px; box-shadow: 0 0 26px rgba(255, 80, 40, 0.55); }
+  body[data-scene="lens"] .weak-label { font-size: 20px; }
+  body[data-scene="lens"] .weak-hint { font-size: 14px; }
   /* The one callout the lens owes the builder: where the load path runs out of hold. */
   .weak-callout {
     position: fixed; left: 0; top: 0; z-index: 8; pointer-events: none;
