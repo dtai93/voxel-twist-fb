@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// In-browser smoke test (Node 22, standard library only): load the real game in headless Chrome,
-// wait for the valley, then drive it through the same paths a player does — the title click,
-// keyboard events for walking and interacting, the controls' mouse state for mine and place, digit
-// keys for the hotbar, and the real quest/run modules for hearts and deliveries. Covers the loop:
-// five finds, the forge, finite stock, the beacon, losing hearts, R restarting a fresh run, and a
-// frame-time sample. Run `node tools/smoke.mjs`.
+// In-browser smoke test (Node 22, standard library only): load the real game in headless Chrome, wait
+// for the valley, then drive the loop the way a player does — the title click, keyboard events for
+// walking and interacting, the controls' mouse state for mine and place, digit keys for the hotbar,
+// and the real quest/run modules for hearts and deliveries. Covers five finds, the forge, finite
+// stock, the beacon, losing hearts, R restarting a fresh run, and a frame-time sample.
+// Run `node tools/smoke.mjs`.
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -53,6 +53,20 @@ async function waitForWorld(page) {
 async function press(page, code) {
   await page.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { code: '${code}', bubbles: true })), true`);
   await page.evaluate(`window.dispatchEvent(new KeyboardEvent('keyup', { code: '${code}', bubbles: true })), true`);
+}
+
+/** Stand the body at a point with no leftover velocity. */
+function standAt(x, y, z, yaw = 0, pitch = 0) {
+  return `(() => {
+    const g = window.__loadstone;
+    g.player.x = ${x};
+    g.player.y = ${y};
+    g.player.z = ${z};
+    g.player.vx = g.player.vy = g.player.vz = 0;
+    g.player.yaw = ${yaw};
+    g.player.pitch = ${pitch};
+    return true;
+  })()`;
 }
 
 async function main() {
@@ -336,14 +350,7 @@ async function main() {
 
     // Falling into the chasm costs a heart; three falls end the run with the reason on screen.
     async function fallIntoChasm() {
-      await page.evaluate(`(() => {
-        const g = window.__loadstone;
-        g.player.x = 51.5;
-        g.player.z = 48.5;
-        g.player.y = 3;
-        g.player.vx = g.player.vy = g.player.vz = 0;
-        return true;
-      })()`);
+      await page.evaluate(standAt(51.5, 3, 48.5));
       await sleep(700);
     }
     await fallIntoChasm();

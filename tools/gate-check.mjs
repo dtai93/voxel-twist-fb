@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// The judge's static gates, checked locally before every hand-in. Development only, never shipped:
-// it walks game/ and reports anything that would invalidate the entry.
+// The judge's static gates, run locally before each hand-in. Development only and never shipped: it
+// walks game/ and lists anything that would invalidate the entry.
 //
 //   node tools/gate-check.mjs
 //
-// Checks: no symlinks; file cap; no http(s):// or protocol-relative URL in our text files; every
-// import resolves inside game/ (bare names through the one import map); at most one import map; the
-// entry page and its module exist; no network API in our code.
+// Covered: no symlinks; the file cap; no http(s):// or protocol-relative URL in our own text files;
+// every import resolves inside game/ (bare names only through the single import map); exactly one
+// import map; the entry page and its module present; no network API in our code.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,8 +47,8 @@ for (const path of files) {
   text.split(/\r?\n/).forEach((line, index) => {
     const suspect = ABSOLUTE_URL.test(line) || PROTOCOL_RELATIVE.test(line) || URL_IN_CSS.test(line);
     if (!suspect) return;
-    // Vendored three.js carries the XHTML namespace string and a deprecation-warning link. Neither
-    // is fetched, and the namespace cannot be edited without rewriting the library: note, not fail.
+    // Vendored three.js carries the XHTML namespace string and a deprecation-warning link. Neither is
+    // fetched, and the namespace cannot be edited without rewriting the library: note it, do not fail.
     if (vendored) vendorNotes.push(`${name}:${index + 1}`);
     else problems.push(`URL in ${name}:${index + 1}: ${line.trim().slice(0, 120)}`);
   });

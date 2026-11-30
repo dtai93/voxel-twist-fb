@@ -1,6 +1,6 @@
-// Shared plumbing for the development tools: find a desktop Chrome, launch it headlessly with
-// software WebGL, pick its page target and speak the DevTools Protocol over Node's global WebSocket.
-// Standard library only. Used by tools/shoot.mjs and tools/smoke.mjs; never shipped with the game.
+// Development-only plumbing shared by tools/shoot.mjs and tools/smoke.mjs: locate a desktop Chrome,
+// start it headless on SwiftShader, grab its first page target and talk the DevTools Protocol over
+// Node's built-in WebSocket. Standard library only; none of this is shipped inside game/.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -121,12 +121,13 @@ export class DevToolsPage {
     this.pending = new Map();
     this.handlers = new Map();
     socket.addEventListener('message', (event) => {
-      const message = JSON.parse(typeof event.data === 'string' ? event.data : String(event.data));
-      if (message.id && this.pending.has(message.id)) {
-        const { resolve: done, reject } = this.pending.get(message.id);
+      const raw = typeof event.data === 'string' ? event.data : String(event.data);
+      const message = JSON.parse(raw);
+      const outstanding = message.id ? this.pending.get(message.id) : null;
+      if (outstanding) {
         this.pending.delete(message.id);
-        if (message.error) reject(new Error(`${message.error.message} ${message.error.data ?? ''}`));
-        else done(message.result);
+        if (message.error) outstanding.reject(new Error(`${message.error.message} ${message.error.data ?? ''}`));
+        else outstanding.resolve(message.result);
         return;
       }
       for (const handler of this.handlers.get(message.method) ?? []) handler(message.params);

@@ -1,5 +1,5 @@
-// The load-path tracer, tested headless: a chain must follow real support, end at an anchor, and
-// stop honestly in mid-air where a bridge has run out of hold.
+// The load-path tracer, headless: a traced chain has to follow real support, finish at an anchor,
+// and admit where it stops in mid-air when a bridge has run out of hold.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,8 +30,9 @@ test('a girder pillar traces down through itself to the bedrock floor', () => {
   const path = traceSupportPath(world, field, { x: 30, y: 8, z: Z });
   assert.ok(path.cells.length >= 8, `expected a chain to the floor, got ${path.cells.length}`);
   assert.equal(path.anchored, true);
-  assert.ok(path.cells[path.cells.length - 1].y <= 1, 'ends at the floor, not in mid-air');
-  assert.equal(world.get(path.cells[path.cells.length - 1].x, path.cells[path.cells.length - 1].y, Z), 9);
+  const last = path.cells[path.cells.length - 1];
+  assert.ok(last.y <= 1, 'ends at the floor, not in mid-air');
+  assert.equal(world.get(last.x, last.y, Z), 9);
   assert.equal(path.minStability > 0, true);
 });
 
@@ -70,7 +71,8 @@ test('paths never loop and never start from generated terrain', () => {
   for (const path of paths) {
     const keys = new Set(path.cells.map((cell) => `${cell.x},${cell.y},${cell.z}`));
     assert.equal(keys.size, path.cells.length, 'no cell appears twice');
-    assert.equal(world.naturalAt(path.cells[0].x, path.cells[0].y, path.cells[0].z), false);
+    const head = path.cells[0];
+    assert.equal(world.naturalAt(head.x, head.y, head.z), false);
   }
 });
 

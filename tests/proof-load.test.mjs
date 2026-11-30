@@ -1,5 +1,5 @@
-// The proof load, tested headless: a girder deck between two piers certifies; losing a deck block
-// mid-crossing fails it; the rating follows the span; and a span that is not there starts nothing.
+// The proof load, headless: a girder deck between two piers certifies, a deck block pulled out from
+// under the mule fails the crossing, the rating follows the span, and a missing span starts nothing.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

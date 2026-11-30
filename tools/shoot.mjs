@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// The screenshot harness (Node 22, standard library only): serve game/ locally if it is not already
-// up, launch headless Chrome with SwiftShader, drive the page over the DevTools Protocol, wait for
-// window.__shotReady, and capture exactly 1280x800. JPEG quality steps down until the file fits the
-// entry's 240 KB cap.
+// The screenshot harness (Node 22, standard library only). It serves game/ locally if nothing answers
+// already, starts headless Chrome on SwiftShader, drives the page over the DevTools Protocol, waits
+// for window.__shotReady and captures exactly 1280x800. JPEG quality steps down until the file fits
+// the 240 KB cap.
 //
 //   node tools/shoot.mjs                              capture title, lens, collapse and victory
 //   node tools/shoot.mjs lens                         capture just one scene
@@ -36,7 +36,7 @@ function parseArgs(argv) {
     else if (arg.startsWith('--')) throw new Error(`unknown option ${arg}`);
     else names.push(arg);
   }
-  return { names: names.length > 0 ? names : ['title', 'lens', 'collapse', 'victory'], seed, baseUrl };
+  return { names: names.length > 0 ? names : Object.keys(SCREEN_NUMBERS), seed, baseUrl };
 }
 
 async function urlIsUp(url) {
@@ -84,6 +84,7 @@ function jpegSize(buffer) {
   throw new Error('JPEG has no frame header');
 }
 
+/** Poll the page until the staged scene reports itself painted. */
 async function waitForShotReady(page) {
   const started = Date.now();
   let lastState = '';

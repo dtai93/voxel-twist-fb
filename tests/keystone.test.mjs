@@ -1,5 +1,5 @@
-// Keystone and scaffold: a seated crown stone locks the arch around it, and scaffold timber keeps a
-// clock. Both are simulated headless.
+// Keystone and scaffold, simulated headless: a crown stone seated between stones turns into an
+// anchor that locks the arch it sits in, and scaffold timber keeps a twenty-second clock.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,6 +17,7 @@ import { createTestWorld, fillBox } from './helpers.mjs';
 
 const Z = 48;
 
+/** Two piers and a beam between them at y = 6, optionally crowned with a keystone. */
 function laidBeam({ crown = false } = {}) {
   const world = createTestWorld(7);
   fillBox(world, STONE, 40, 40, 1, 5, Z);

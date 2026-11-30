@@ -1,5 +1,6 @@
-// The sound layer's pure decisions, tested without a browser: stone must strike lower and heavier
-// than sod, the creak must rise as stability falls, and the mute label must always name its key.
+// Sound without a browser: only the pure cue decisions are checked here. Heavy material must strike
+// lower and longer than soft ground, a creak must climb as stability drains, and every label the
+// HUD prints has to name its key.
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -14,11 +15,11 @@ import {
 } from '../game/src/audio/sound-cues.js';
 
 test('heavy blocks strike lower and louder than soft ground', () => {
-  const sod = mineCue('grass');
-  const slate = mineCue('stone');
-  assert.ok(slate.pitch < sod.pitch);
-  assert.ok(slate.gain > sod.gain);
-  assert.ok(slate.duration > sod.duration);
+  const soft = mineCue('grass');
+  const hard = mineCue('stone');
+  assert.ok(hard.pitch < soft.pitch);
+  assert.ok(hard.gain > soft.gain);
+  assert.ok(hard.duration > soft.duration);
 });
 
 test('unknown materials fall back to stone instead of throwing', () => {
@@ -27,9 +28,9 @@ test('unknown materials fall back to stone instead of throwing', () => {
 
 test('placing is a drier, higher version of the same material', () => {
   const mined = mineCue('stone');
-  const placed = placeCue('stone');
-  assert.ok(placed.pitch > mined.pitch);
-  assert.ok(placed.gain < mined.gain);
+  const set = placeCue('stone');
+  assert.ok(set.pitch > mined.pitch);
+  assert.ok(set.gain < mined.gain);
 });
 
 test('footsteps differ by surface and stay quiet', () => {

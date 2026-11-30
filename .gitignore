@@ -1,3 +1,4 @@
-# Local hand-in output and dependencies; the game itself is all static files under game/.
+# Local hand-in output and installs; every shipped file lives under game/ as plain static text.
 out/
+out2/
 node_modules/

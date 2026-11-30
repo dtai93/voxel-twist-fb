@@ -1,8 +1,8 @@
-// Acceptance tests for the twist, headless: `node --test "tests/**/*.test.mjs"`.
+// The twist, tested headless: `node --test "tests/**/*.test.mjs"`.
 //
-// Every case builds real blocks in a real world, solves the real load rule from sim/stability.js and,
-// where something should fail, runs the real collapse system from sim/collapse.js until the air is
-// quiet. Nothing here knows about three.js or the DOM.
+// Each case lays real blocks in a real world, solves the real load rule from sim/stability.js and,
+// where blocks should give way, drives the real collapse system from sim/collapse.js until the air is
+// still. Nothing here touches three.js or the DOM.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,7 +14,7 @@ import { createTestWorld, fillBox, place, settle, solve, unsupportedCount } from
 
 const Z = 48;
 
-/** A fresh test world, built by `build`, with its load field solved. */
+/** A fresh test world, handed to `build`, with its load field solved. */
 function buildScene(build) {
   const world = createTestWorld(7);
   build(world);
@@ -100,13 +100,13 @@ test('a stepped stone arch holds where a flat slab of the same span falls', () =
 
   const arch = buildScene((w) => {
     buildPiers(w);
-    for (let x = leftPier + 1; x < rightPier; x += 1) place(w, STONE, x, 6, Z);
-    // The arch proper: courses stepping down from the crown, each resting on the course beneath it,
-    // so the deck is carried by stone in compression rather than by a horizontal cantilever.
+    // Stone courses stepping down from the crown, each course resting on the one beneath it, so the
+    // deck is carried in compression rather than by a horizontal cantilever.
     for (let x = leftPier + 1; x < rightPier; x += 1) {
       const top = Math.min(5, 6 - Math.ceil(Math.abs(x - centre) * 0.9));
       for (let y = 1; y <= top; y += 1) place(w, STONE, x, y, Z);
     }
+    for (let x = leftPier + 1; x < rightPier; x += 1) place(w, STONE, x, 6, Z);
   });
   const archCollapse = createCollapseSystem({ world: arch.world, field: arch.field, seed: 7 });
   assert.equal(archCollapse.refreshAll(), 0, 'the arch should not start with loose blocks');
@@ -137,7 +137,7 @@ test('natural rock carries load without thinning out', () => {
 });
 
 test('the same seed and the same edits collapse identically', () => {
-  function run(label) {
+  function roll(label) {
     const scene = buildScene((w) => {
       fillBox(w, STONE, 40, 40, 1, 4, Z);
       for (let x = 41; x <= 52; x += 1) place(w, TIMBER, x, 4, Z);
@@ -152,8 +152,8 @@ test('the same seed and the same edits collapse identically', () => {
     return { digest: digestOf(scene, collapse), stats: { ...collapse.stats }, label };
   }
 
-  const first = run('a');
-  const second = run('b');
+  const first = roll('a');
+  const second = roll('b');
   assert.equal(first.digest, second.digest, 'identical builds and edits give identical rubble');
   assert.deepEqual(first.stats, second.stats);
   assert.ok(first.stats.collapsed > 0, 'the scenario should actually collapse something');

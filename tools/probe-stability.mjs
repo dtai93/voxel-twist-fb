@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Headless probe for the twist (no browser): generate seed-7 terrain, solve the load field and time
-// it, report whether any generated block starts unsupported, do the same at tremor scale, then time
-// a scripted timber collapse frame by frame.
+// Headless probe for the twist, no browser: generate seed-7 terrain, solve the load field and time it,
+// report whether any generated block starts unsupported, repeat at tremor scale, then time a scripted
+// timber collapse frame by frame.
 //
 //   node tools/probe-stability.mjs
 //   node tools/probe-stability.mjs 7

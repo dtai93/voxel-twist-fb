@@ -1,9 +1,9 @@
-// LOADSTONE's boot and its one loop. It builds a seeded valley, solves the load field, puts down the
-// five heartstone finds, the forge and the beacon, then runs a single expedition: three hearts,
-// finite blocks, a compass to the next find, and a beacon that only lights if the player can carry
-// five stones across a chasm that will not hold up a careless bridge.
+// LOADSTONE's boot and its one loop. It builds a seeded valley, solves the load field, sets down the
+// five finds, the forge and the beacon, then runs one expedition: three hearts, finite blocks, a
+// compass to the next find, and a beacon that only lights if the player can carry five stones across
+// a chasm that will not hold up a careless bridge.
 //
-// Screens: title (a slow fly-over of the real world), playing, paused (Esc), game over and victory.
+// Screens: title (a slow fly-over of the real valley), playing, paused (Esc), game over and victory.
 // R rebuilds the expedition in the same valley from any screen. ?shot=... stages a deterministic
 // scene for tools/shoot.mjs, which captures it once window.__shotReady is set.
 
@@ -106,7 +106,7 @@ let info = generateWorld(world, seed);
 const player = createPlayer(info.spawn, -Math.PI / 2, -0.06);
 
 // The twist before the first frame: solve the load field, drop the stones the caves cut loose, and
-// only then place the finds, so the world starts honest before anything is meshed.
+// only then place the finds, so the valley starts honest before anything is meshed.
 const field = createStabilityField(world);
 computeAllStability(field);
 pruneUnsupported(world, field);
@@ -296,6 +296,8 @@ screens.onDaily(() => {
   applyExpeditionName();
 });
 
+let lastZone = '';
+
 /** Put the generated valley name on the HUD and the title, and the saved best beside them. */
 function applyExpeditionName() {
   const name = expeditionName(seed);
@@ -304,7 +306,6 @@ function applyExpeditionName() {
   screens.setBest(bestScore);
   lastZone = '';
 }
-let lastZone = '';
 
 hud.onSlotClick((index) => selectSlot(index));
 selectSlot(0);
@@ -540,7 +541,7 @@ function positionCameraAtEye() {
   view.camera.rotation.set(player.pitch, player.yaw, 0);
 }
 
-/** E: take a heartstone, work the forge, or hand a stone to the beacon — whichever is in reach. */
+/** E: take a find, work the forge, or hand a stone to the beacon — whichever is in reach. */
 function interact() {
   if (phase !== 'playing' || run.status !== 'running') return;
   const position = player;
@@ -722,7 +723,7 @@ function updateInteraction(dt) {
       world.set(px, py, pz, block);
       noteBlockPlaced(run);
       hud.setInventory(inventory.rows());
-        if (block === KEYSTONE && keystoneSeated(world, px, py, pz)) {
+      if (block === KEYSTONE && keystoneSeated(world, px, py, pz)) {
         run.keystonesSeated = Math.max(1, run.keystonesSeated);
       }
       if (block === SCAFFOLD) {
@@ -741,7 +742,7 @@ function updateInteraction(dt) {
   }
 }
 
-/** Falling into the chasm, or off the bottom of the world, costs a heart. */
+/** Falling into the chasm, or off the bottom of the valley, costs a heart. */
 function checkVoidFall() {
   if (run.status !== 'running') return;
   const insideGorge = Math.abs(player.x - CHASM_CENTER_X) <= 16;

@@ -1,5 +1,5 @@
-// Node probe for the pure simulation modules (no three.js, no DOM): generate a world, print its
-// landmarks and a block census, cast a ray, then drop a player onto the spawn to prove gravity and
+// Node probe over the pure simulation modules (no three.js, no DOM): generate a world, print its
+// landmarks and a block census, cast one ray, then drop a player onto the spawn to prove gravity and
 // collision settle. `node tools/probe-world.mjs [seed]`. Development check only.
 import { performance } from 'node:perf_hooks';
 import { AIR, BLOCK_KINDS } from '../game/src/sim/blocks.js';

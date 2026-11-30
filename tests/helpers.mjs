@@ -1,11 +1,14 @@
-// Shared scaffolding for LOADSTONE's headless tests: a bare world (bedrock floor, open air),
-// building through the player edit path so blocks follow laid-block rules, a full load solve, and a
-// loop that runs the collapse system until the air is quiet. Pure sim modules only, exactly like the
-// game's own src/sim/ folder.
+// Test scaffolding shared by the headless suites. Builds a bare world (bedrock floor, air above),
+// puts blocks down through the same edit path the game uses, solves the load field, and drives the
+// collapse system to quiescence. Only src/sim modules are involved: no three.js, no DOM.
 
 import { AIR, BEDROCK } from '../game/src/sim/blocks.js';
 import { createWorld } from '../game/src/sim/world.js';
-import { computeAllStability, createStabilityField, scanUnsupported } from '../game/src/sim/stability.js';
+import {
+  computeAllStability,
+  createStabilityField,
+  scanUnsupported,
+} from '../game/src/sim/stability.js';
 
 /** Flat world: bedrock across y = 0, air everywhere else. */
 export function createTestWorld(seed = 1) {

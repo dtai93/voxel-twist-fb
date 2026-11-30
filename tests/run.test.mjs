@@ -1,6 +1,6 @@
-// Acceptance tests for the expedition: the rules on their own (pack, run state, scoring), the five
-// finds and the beacon, the bridge measure, and a naive bot that plays a whole run through the pure
-// modules to prove the valley can be won.
+// Expedition tests: the rules on their own (pack, run state, scoring), the five finds and the beacon,
+// the bridge measure, and a naive bot that plays a whole run through the pure modules to prove the
+// valley can be won.
 //
 // The bot does not pathfind and does not fake the rules: it mines real ore voxels from the seeded
 // world, forges real girders, lays a real deck through the player edit path (so the load rule sees
