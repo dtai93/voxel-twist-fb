@@ -572,10 +572,10 @@ function stageVictoryShot({
   run.endReason = 'The beacon burns';
   const breakdown = scoreBreakdown(run);
 
-  // South of the bridge and a little above it: the deck and its arch fill the lower left, the lit
-  // tower stands clear of the card on the right.
-  const from = { x: bridge.x1 + 9, y: bridge.deck + 8, z: bridge.z + 19 };
-  const to = { x: bridge.x0 + 7, y: bridge.deck - 1.5, z: bridge.z - 2 };
+  // From the south-west: the deck and its arch fill the left, and the lit beacon tower stands clear
+  // on the right, beside the victory card rather than clipped at the edge.
+  const from = { x: bridge.x0 - 8, y: bridge.deck + 9, z: bridge.z + 22 };
+  const to = { x: bridge.x0 + 10, y: bridge.deck - 1, z: bridge.z - 2 };
   placePlayer(player, camera, from.x, from.y - PLAYER_EYE_HEIGHT, from.z, 0, 0, 4);
   aimCamera(camera, from, to);
 

@@ -19,7 +19,7 @@ export function captionFor(name, staged = {}) {
   if (name === 'victory') {
     const score = staged.score ?? 0;
     const best = staged.best ?? score;
-    return `All five heartstones delivered — score ${score}, best ${best}`;
+    return `All five delivered — score ${score}, best ${best}`;
   }
   if (name === 'collapse') {
     // The collapse frame is judged by one number: how much stone the load rule took down.
