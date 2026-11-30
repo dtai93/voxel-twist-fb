@@ -192,16 +192,19 @@ function stageTitleShot(context) {
   mule.begin(span, true);
   mule.update(0, proof, proof.snapshot());
   const mulePoint = mule.eyePosition ?? { x: (bridge.x0 + bridge.x1) / 2, y: bridge.deck + 0.6, z: bridge.z };
+  const midX = Math.round((bridge.x0 + bridge.x1) / 2);
+  // A wider 3/4 bearing: the whole trestle crosses the chasm, the pier and the void under it read,
+  // and the mule's head and the CERTIFIED plate stay in frame.
   const orbit = 0.72;
-  const orbitRadius = 8;
+  const orbitRadius = 15;
   aimCamera(
     camera,
     {
       x: mulePoint.x - Math.cos(orbit) * orbitRadius,
-      y: mulePoint.y + 3.6,
+      y: mulePoint.y + 6.2,
       z: mulePoint.z + Math.sin(orbit) * orbitRadius,
     },
-    { x: mulePoint.x + 2.2, y: mulePoint.y - 0.3, z: mulePoint.z - 1.6 },
+    { x: mulePoint.x + 1.6, y: mulePoint.y - 1.0, z: mulePoint.z - 1.4 },
   );
   const rating = loadRatingForSpan(span.span);
   proofTag.show(certifiedLabel(span.span, rating), 'certified');
@@ -210,8 +213,9 @@ function stageTitleShot(context) {
   loadFlow.setEnabled(true);
   loadFlow.rebuild(camera.position);
   loadFlow.update(0, camera, true);
-  // The cover carries the twist with the weight flow and the CERTIFIED plate; no second callout.
-  weakCallout?.hide();
+  // The WEAK POINT tag rides on the pier, where the load path runs out of hold.
+  weakCallout?.show(camera, { x: midX, y: bridge.deck, z: bridge.z }, stabilityAt(field, midX, bridge.deck, bridge.z));
+  if (weakCallout?.element) weakCallout.element.querySelector('.weak-hint').textContent = 'pillar here · on the pier';
   // The cover keeps the real block colours; the weight flow and the CERTIFIED plate carry the twist.
   lens.setEnabled(false, camera);
   hud.setLensActive(false);
