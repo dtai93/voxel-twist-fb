@@ -185,15 +185,23 @@ function stageTitleShot(context) {
     proof.update(1 / 60, world, field);
   }
 
-  // Low three-quarter view from the south bank: the deck leads left to right, the drop opens below,
-  // and the far plateau and beacon hold the top right of the frame.
-  aimCamera(
-    camera,
-    { x: bridge.x0 - 2, y: bridge.deck + 2.6, z: bridge.z + 9.5 },
-    { x: bridge.x0 + 8.5, y: bridge.deck + 0.4, z: bridge.z - 0.5 },
-  );
+  // The orbit: a low pass around the mule, not a fixed postcard. The frame is taken from one fixed
+  // bearing of that arc (deterministic, so the shot never moves between runs), south-west of the
+  // cargo and below the deck line, so the mule, its load and the drop under it all read at once.
   mule.begin(span, true);
   mule.update(0, proof, proof.snapshot());
+  const mulePoint = mule.eyePosition ?? { x: (bridge.x0 + bridge.x1) / 2, y: bridge.deck + 0.6, z: bridge.z };
+  const orbit = 0.72;
+  const orbitRadius = 8;
+  aimCamera(
+    camera,
+    {
+      x: mulePoint.x - Math.cos(orbit) * orbitRadius,
+      y: mulePoint.y + 3.6,
+      z: mulePoint.z + Math.sin(orbit) * orbitRadius,
+    },
+    { x: mulePoint.x + 2.2, y: mulePoint.y - 0.3, z: mulePoint.z - 1.6 },
+  );
   const rating = loadRatingForSpan(span.span);
   proofTag.show(certifiedLabel(span.span, rating), 'certified');
   camera.updateMatrixWorld();
@@ -201,7 +209,8 @@ function stageTitleShot(context) {
   loadFlow.setEnabled(true);
   loadFlow.rebuild(camera.position);
   loadFlow.update(0, camera, true);
-  weakCallout.show(camera, loadFlow.weakJoint, loadFlow.weakJoint?.value ?? 0);
+  // The cover carries the twist with the weight flow and the CERTIFIED plate; no second callout.
+  weakCallout?.hide();
   // The cover keeps the real block colours; the weight flow and the CERTIFIED plate carry the twist.
   lens.setEnabled(false, camera);
   hud.setLensActive(false);
