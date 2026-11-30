@@ -27,6 +27,12 @@ A keystone seated between two stones locks the arch around it; scaffold timber h
 seconds and then drops away. The title screen offers a daily seed (`D`) and shows the generated name
 of the valley; the four `screenshots/` are real renders (`node tools/shoot.mjs`).
 
+A bridge failure gets one tight, slow-motion shot of the tearing span with a count of the blocks that
+fell, and a lost run ends on a fail card that shows the span that broke, block by block, beside the
+reason, the grade and the score. Winning prints a short Span Code (`LS-7-SPAN13-H4`) on the stamp,
+the HUD and the card, next to a six-still trail of the run and a stability sparkline of the deck you
+built; `?span=LS-7-SPAN13-H4` returns to that valley.
+
 ## Hand in
 
 ```sh

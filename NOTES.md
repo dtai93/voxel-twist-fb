@@ -129,6 +129,21 @@ Done (v3 step A, recording D):
       tests, tools, index.html, main.ts, README, shots.json, NOTES, .gitignore).
 - [x] README H1 replaced with a descriptive one-liner; the three badge lines kept verbatim.
 
+Done (v3 step B, recording D):
+- [x] 1. Collapse shot and fail card: 3-collapse is a tight frame on the tearing arm with real debris,
+      a WEAK POINT callout, the LOAD RULE text stepped aside and one huge caption with the falling
+      count ("BRIDGE FAILED — 7 BLOCKS FELL"); in play the count arrives as a toast once the air is
+      quiet, the slow motion still skips under `prefers-reduced-motion`, and a lost run's card draws
+      a ghost of the broken span between the reason and the Beacon line.
+- [x] 2. Certified orbit cover: the cover camera is one fixed bearing of a low orbit around the mule
+      mid-crossing the certified trestle, pulled in so the mule and the CERTIFIED · SPAN 13 · HOLDS
+      4 t plate read at 768x480; wordmark, caption, golden hour, HUD, hotbar and SOUND ON kept, no
+      menu in frame.
+- [x] 3. Victory time-lapse and Span Code: `sim/span-code.js` formats and parses `LS-7-SPAN13-H4`,
+      builds the six-still trail (deck, span, mule, stamp, hearts, beacon) and samples the deck's
+      real stability for the sparkline; the code prints on the stamp line, the HUD and the card, and
+      `?span=` restores that valley without touching `?seed=`. Seven pure-sim tests.
+
 Remaining ideas (not required for this hand-in):
 - [ ] Onboarding hint chain beyond the timed tips; aftershock forecast line.
 - [ ] Per-zone palettes and a landmark set; a personal-best table rather than one best score.
@@ -181,6 +196,11 @@ v2b final: four renders at 1280×800 under 240 KiB (1-title 214.5, 2-lens 230.6,
 
 v3 recording D (step A): every counted file rewritten whole; 43/43 tests, smoke green; four renders
 re-shot under 240 KiB; two byte-identical hand-ins.
+
+v3 recording D (step B): 50/50 tests (Span Code suite added), smoke green, gate-check green (46 files,
+one import map); four renders at 1280x800 under 240 KiB (1-title 213.8, 2-lens 230.6, 3-collapse
+227.6, 4-victory 218.2); authorship script UNCHANGED none, authored ~89%; two byte-identical
+hand-ins.
 
 ## Next steps
 
