@@ -352,6 +352,7 @@ function stageLensShot(context) {
  */
 function stageCollapseShot({
   world, player, hud, camera, screens, info, lens, field, collapse, effects, run, inventory, beaconDisplay,
+  loadFlow, weakCallout,
 }) {
   const lip = findLip(world, CHASM_SHOT_Z, CHASM_CENTER_X, -1);
   const base = lip.top;
@@ -373,6 +374,9 @@ function stageCollapseShot({
   for (let i = 2; i <= 8; i += 1) effects.burst(towerX + i, base + 7, CHASM_SHOT_Z, GIRDER, 5);
   for (let step = 0; step < 14; step += 1) effects.update(1 / 60, collapse.debris);
 
+  // How much stone the rule actually took down: the number the caption quotes.
+  const falling = collapse.debris.length;
+
   player.x = info.spawn.x;
   player.y = info.spawn.y;
   player.z = info.spawn.z;
@@ -381,11 +385,22 @@ function stageCollapseShot({
   player.vz = 0;
   player.onGround = true;
 
+  // Tight on the tearing arm, from just under the deck: the breaking joint fills the frame and the
+  // canyon floor falls away behind it.
   aimCamera(
     camera,
-    { x: towerX - 7, y: base + 3.4, z: CHASM_SHOT_Z + 10 },
-    { x: towerX + 6, y: base + 7.2, z: CHASM_SHOT_Z - 2 },
+    { x: towerX + 1.5, y: base + 5.2, z: CHASM_SHOT_Z + 6.5 },
+    { x: towerX + 7.5, y: base + 7.6, z: CHASM_SHOT_Z - 0.5 },
   );
+
+  // The WEAK POINT callout points at the joint the load rule gave up on, when one is still traced.
+  if (loadFlow) {
+    loadFlow.setEnabled(true);
+    loadFlow.rebuild(camera.position);
+    loadFlow.update(0, camera, true);
+    const joint = loadFlow.weakJoint ?? { x: towerX + 6.5, y: base + 7.5, z: CHASM_SHOT_Z, value: 4 };
+    weakCallout?.show(camera, joint, joint.value ?? 0);
+  }
 
   run.hearts = 1;
   run.lostHearts = 2;
@@ -407,6 +422,7 @@ function stageCollapseShot({
   return {
     name: 'collapse',
     queued,
+    falling,
     collapsed: collapse.stats.collapsed,
     debris: collapse.debris.length,
     lensFaces: lens.faceCount,
@@ -453,6 +469,7 @@ function stageGameOverShot({ world, player, hud, camera, screens, run, inventory
     grade: runGrade(final),
     medals: medalsFor(run),
     longestSpan: run.longestSpan,
+    brokenSpan: run.longestSpan,
     certifiedSpan: 13,
     beaconLine: 'The Beacon: “A load with no path is only a falling stone.”',
   });

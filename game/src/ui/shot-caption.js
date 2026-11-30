@@ -8,12 +8,23 @@ const SCENE_CAPTIONS = {
   collapse: 'BRIDGE FAILED — the span lets go in slow motion',
 };
 
+/** The one huge line the collapse frame carries, count and all. */
+function feltCaption(fell) {
+  if (fell <= 0) return 'BRIDGE FAILED — the span lets go in slow motion';
+  return `BRIDGE FAILED — ${fell} BLOCKS FELL`;
+}
+
 /** The caption for a staged scene; the end scenes quote the staged numbers. */
 export function captionFor(name, staged = {}) {
   if (name === 'victory') {
     const score = staged.score ?? 0;
     const best = staged.best ?? score;
     return `All five heartstones delivered — score ${score}, best ${best}`;
+  }
+  if (name === 'collapse') {
+    // The collapse frame is judged by one number: how much stone the load rule took down.
+    const fell = staged.falling ?? 0;
+    return feltCaption(fell);
   }
   if (name === 'gameover') {
     return `Run over: ${staged.reason ?? 'the valley kept its load'} — press R to try again`;

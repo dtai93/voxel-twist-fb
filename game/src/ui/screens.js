@@ -114,6 +114,12 @@ export function createScreens(root) {
   overCard.append(element('h2', 'end-title', 'BRIDGE FAILED'));
   const overReason = element('p', 'end-reason', 'Fell into the chasm');
   const overWhy = element('p', 'end-why', '');
+  // A ghost of the span that let go: one cell per block, the middle of it gone.
+  const overGhost = element('div', 'end-ghost');
+  const overGhostCells = element('div', 'end-ghost-cells');
+  const overGhostLabel = element('div', 'end-ghost-label', '');
+  overGhost.append(overGhostCells, overGhostLabel);
+  overGhost.hidden = true;
   const overBeacon = element('p', 'end-beacon', 'The Beacon: “Bring me a path, not a prayer.”');
   const overScore = element('div', 'end-score');
   const overScoreValue = element('span', 'end-score-value', '0');
@@ -136,6 +142,7 @@ export function createScreens(root) {
   overCard.append(
     overReason,
     overWhy,
+    overGhost,
     overBeacon,
     overScore,
     overGrade,
@@ -217,9 +224,10 @@ export function createScreens(root) {
   /** Fill the game-over card: reason, why, score, grade, medals and what the run managed. */
   function setGameOver({
     reason, why, score, best, delivered, seconds, collected = 0, grade, medals = [],
-    longestSpan = 0, certifiedSpan = 0, beaconLine,
+    longestSpan = 0, certifiedSpan = 0, beaconLine, brokenSpan = 0,
   }) {
     overReason.textContent = reason;
+    drawBrokenSpan(brokenSpan);
     overWhy.textContent = why ?? '';
     overWhy.hidden = !why;
     if (beaconLine) overBeacon.textContent = beaconLine;
@@ -236,6 +244,26 @@ export function createScreens(root) {
       statLine('Heartstones found', String(collected)),
       statLine('Run time', `${seconds}s`),
     );
+  }
+
+  /** The game-over ghost: the span that broke, block by block, its middle missing. */
+  function drawBrokenSpan(span) {
+    if (span < 2) {
+      overGhost.hidden = true;
+      return;
+    }
+    overGhost.hidden = false;
+    const cells = Math.min(Math.round(span), 22);
+    const from = Math.floor(cells / 3);
+    const to = Math.ceil((cells * 2) / 3);
+    const nodes = [];
+    for (let i = 0; i < cells; i += 1) {
+      const cell = element('span', 'end-ghost-cell');
+      cell.dataset.gone = i >= from && i < to ? 'yes' : 'no';
+      nodes.push(cell);
+    }
+    overGhostCells.replaceChildren(...nodes);
+    overGhostLabel.textContent = `The span that broke — ${Math.round(span)} blocks over air`;
   }
 
   /** Build one row per medal, lit when earned, with the number behind it. */

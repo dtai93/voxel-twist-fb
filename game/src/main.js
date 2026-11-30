@@ -138,6 +138,8 @@ const contractCard = createContractCard(hudRoot);
 const paidContracts = new Set();
 let contractClock = 0;
 let cinematicSeconds = 0;
+let cinematicBanner = false;
+let collapsedSinceQuiet = 0;
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 let lastProofState = 'idle';
 let proofTipClock = 0;
@@ -525,6 +527,7 @@ function endRun(result, reason) {
       longestSpan: run.longestSpan,
       certifiedSpan: run.certifiedSpan,
       beaconLine: 'The Beacon: “A load with no path is only a falling stone.”',
+      brokenSpan: run.longestSpan,
       grade: runGrade(summary.score),
       medals: medalsFor(run),
     });
@@ -837,6 +840,12 @@ function stepSimulation(dt) {
     lens.invalidateAll();
     effects.addShake(Math.min(0.5, removed * 0.012));
     sound.crash();
+    collapsedSinceQuiet += removed;
+  }
+  // One shout per collapse, with the count of blocks the rule took down, once the air is quiet.
+  if (collapsedSinceQuiet > 0 && collapse.pendingCount() === 0) {
+    if (collapsedSinceQuiet >= 5) hud.showToast(`BRIDGE FAILED — ${collapsedSinceQuiet} BLOCKS FELL`, 'bad');
+    collapsedSinceQuiet = 0;
   }
   syncLens(controls.isPeeking());
 
@@ -860,6 +869,12 @@ function frame(now) {
   // A big bridge failure gets about a second of slow motion, unless the player asked for less.
   const dt = cinematicSeconds > 0 ? realDt * 0.45 : realDt;
   if (cinematicSeconds > 0) cinematicSeconds = Math.max(0, cinematicSeconds - realDt);
+  // The tutorial line steps aside while a collapse plays, then comes back.
+  const cinematicNow = cinematicSeconds > 0;
+  if (cinematicNow !== cinematicBanner) {
+    cinematicBanner = cinematicNow;
+    document.body.dataset.cinematic = cinematicNow ? 'yes' : '';
+  }
 
   if (controls.takeRestart()) restartRun();
 

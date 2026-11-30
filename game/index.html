@@ -421,7 +421,7 @@
   .end-kicker { font-size: 12px; letter-spacing: 0.3em; text-transform: uppercase; color: rgba(255, 240, 215, 0.6); }
   .end-title { margin: 6px 0 4px; font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 40px; letter-spacing: 0.04em; color: var(--ink); }
   .end-card[data-tone="lost"] .end-title { color: #ffb9a6; letter-spacing: 0.08em; font-size: 44px; }
-  .end-reason { margin: 0 0 12px; font-size: 16px; color: rgba(255, 242, 216, 0.85); }
+  .end-reason { margin: 0 0 8px; font-size: 16px; color: rgba(255, 242, 216, 0.85); }
   .end-score { display: flex; justify-content: center; align-items: baseline; gap: 14px; margin: 4px 0 12px; }
   .end-score-value { font-size: 52px; font-weight: 300; color: #ffd27a; font-variant-numeric: tabular-nums; }
   .end-best { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); }
@@ -489,6 +489,34 @@
   body[data-shot="cover"] .shot-caption { bottom: 88px; font-size: 32px; white-space: normal; max-width: 76vw; }
   body[data-scene="victory"] .shot-caption, body[data-scene="gameover"] .shot-caption {
     top: 14px; bottom: auto; font-size: 24px;
+  }
+  /* The collapse frame is one shout: the count of fallen blocks, in red, over the breaking span. */
+  body[data-scene="collapse"] .shot-caption {
+    bottom: 134px; font-size: 46px; letter-spacing: 0.02em; max-width: 88vw;
+    padding: 11px 28px; border-color: rgba(255, 104, 74, 0.9); border-left-color: #ff6a4a;
+    background: rgba(48, 12, 8, 0.9); color: #ffe3d6;
+    text-shadow: 0 0 26px rgba(255, 90, 50, 0.5), 0 3px 10px rgba(0, 0, 0, 0.85);
+  }
+  /* During a collapse (and in the staged frame) the LOAD RULE tutorial line gets out of the way. */
+  body[data-cinematic="yes"] .twist-panel { padding-top: 9px; padding-bottom: 10px; }
+  body[data-cinematic="yes"] .panel-rule,
+  body[data-cinematic="yes"] .panel-sub,
+  body[data-scene="collapse"] .panel-rule,
+  body[data-scene="collapse"] .panel-sub { display: none; }
+  /* The fail card's ghost: the span that broke, drawn as blocks with its middle gone. */
+  .end-ghost { margin: 6px auto 10px; max-width: 440px; }
+  .end-ghost[hidden] { display: none; }
+  .end-ghost-cells { display: flex; gap: 3px; justify-content: center; }
+  .end-ghost-cell {
+    width: 26px; height: 12px; border-radius: 2px;
+    border: 1px solid rgba(255, 190, 110, 0.45); background: rgba(255, 180, 90, 0.18);
+  }
+  .end-ghost-cell[data-gone="yes"] {
+    border-style: dashed; border-color: rgba(255, 104, 74, 0.55); background: transparent;
+  }
+  .end-ghost-label {
+    margin-top: 4px; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase;
+    color: rgba(255, 240, 215, 0.55);
   }
 
   .boot-error {
