@@ -1,6 +1,6 @@
 // Voxel ray traversal (Amanatides & Woo). Step the grid from the eye, cell by cell, and stop at the
-// first block that is not air; report the entered face so mining and placing agree. Pure simulation,
-// so the Node tests can aim without a browser.
+// first block that is not air; report the face that was entered so mining and placing agree. Pure
+// simulation, so the Node tests can aim without a browser.
 
 import { AIR } from './blocks.js';
 
@@ -25,12 +25,12 @@ export function raycastVoxel(world, origin, direction, maxDistance = 6) {
   const stepY = dy > 0 ? 1 : dy < 0 ? -1 : 0;
   const stepZ = dz > 0 ? 1 : dz < 0 ? -1 : 0;
 
-  // How far the ray travels to cross one whole cell on each axis.
+  // Distance travelled while crossing one whole cell on each axis.
   const strideX = stepX === 0 ? Infinity : Math.abs(1 / dx);
   const strideY = stepY === 0 ? Infinity : Math.abs(1 / dy);
   const strideZ = stepZ === 0 ? Infinity : Math.abs(1 / dz);
 
-  // How far to the first cell boundary on each axis.
+  // Distance to the first cell boundary on each axis.
   let nextX = stepX === 0 ? Infinity : (stepX > 0 ? x + 1 - origin.x : origin.x - x) / Math.abs(dx);
   let nextY = stepY === 0 ? Infinity : (stepY > 0 ? y + 1 - origin.y : origin.y - y) / Math.abs(dy);
   let nextZ = stepZ === 0 ? Infinity : (stepZ > 0 ? z + 1 - origin.z : origin.z - z) / Math.abs(dz);

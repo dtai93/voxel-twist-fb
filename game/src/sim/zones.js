@@ -1,5 +1,5 @@
-// The valley in three named places, so the HUD can tell a player where they are standing without a
-// map. Pure geography: the names are the game's own, cut along the chasm the world generator makes.
+// The valley in three named places, so the HUD can tell a player where they stand without a map.
+// Pure geography: the names are this game's own, cut along the chasm the generator makes.
 
 import { CHASM_CENTER_X } from './worldgen.js';
 

@@ -1,10 +1,10 @@
-// Turning lost stability into motion.
+// Turning lost load into motion.
 //
-// After an edit the load field is re-solved only around that edit (sim/stability.js); every cell
-// that comes out unsupported leaves the grid and becomes a piece of debris with its own velocity.
-// Debris can hit the player, and when it lands it either settles as rubble (if that spot would hold
-// it) or shatters into dust. Mining a pillar therefore drops what it carried, and that fall can
-// shake the next block loose: the cascade repeats until the region agrees with itself again.
+// After an edit the field is re-solved only around that edit; every cell that comes out unsupported
+// leaves the grid and becomes a piece of debris with its own velocity. Debris can hit the player,
+// and when it lands it either settles as rubble (where that spot would hold it) or shatters into
+// dust. Mining a pillar therefore drops what it carried, and that fall can shake the next block
+// loose, so the cascade repeats until the region agrees with itself again.
 //
 // Work is budgeted: at most COLLAPSE_BUDGET blocks leave the world per step and the rest wait in a
 // pending set, so a big failure never blows a frame. Cells and hashes are ordered, so identical
@@ -21,9 +21,9 @@ import {
   scanUnsupported,
 } from './stability.js';
 
-/** Blocks removed per simulation step; leftover falling cells wait for the next step. */
+/** Blocks removed per simulation step; leftovers wait for the next step. */
 export const COLLAPSE_BUDGET = 220;
-/** Debris pieces allowed in the air at once; any beyond this shatter on the spot. */
+/** Debris pieces allowed in the air at once; anything past this shatters where it stands. */
 export const MAX_DEBRIS = 480;
 export const DEBRIS_GRAVITY = 32;
 export const DEBRIS_MAX_FALL = 48;
@@ -218,7 +218,7 @@ export function createCollapseSystem({ world, field, seed = 1, onEvent = () => {
     }
   }
 
-  /** Advance one simulation step; returns how many blocks left the world. */
+  /** Advance one step; returns how many blocks left the world. */
   function update(dt, player = null) {
     const removed = collapsePass(COLLAPSE_BUDGET);
     updateDebris(dt, player);

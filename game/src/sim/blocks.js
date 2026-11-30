@@ -1,6 +1,6 @@
-// LOADSTONE's block table: the one place that says what a block weighs, how far it can lean over
-// air, how long it takes to mine and which atlas tiles draw it. Names, colours and numbers are the
-// game's own. Pure data and tiny predicates shared by simulation, renderer and HUD.
+// The block table. One place states how much a block weighs, how far it can lean over air, how
+// long it takes to mine, and which atlas tiles draw it. Names, palette and numbers belong to this
+// game. Pure data plus a few predicates shared by the load solve, the mesher and the HUD.
 
 export const AIR = 0;
 export const GRASS = 1;
@@ -14,21 +14,21 @@ export const ORE = 8;
 export const BEDROCK = 9;
 export const LEAF = 10;
 export const BARK = 11;
-/** Goal pieces and furniture: outside the ordinary building palette. */
+/** Finds and furniture: outside the ordinary building palette. */
 export const HEARTSTONE = 12;
 export const FORGE = 13;
 export const FLAG = 14;
-/** A crown stone: seated between two stones, it locks the arch around it. */
+/** Crown stone: seated between two stones it locks the arch around it. */
 export const KEYSTONE = 15;
-/** Temporary timber falsework: it holds for twenty seconds, then drops away. */
+/** Temporary timber falsework: holds for twenty seconds, then lets go. */
 export const SCAFFOLD = 16;
 
 /**
- * One record per block id, in id order.
- *   hardness — seconds of mining (Infinity means never)
- *   mass     — kilograms of load the block adds
- *   span     — how far it can cantilever over air before it must fall
- *   tiles    — atlas tile names for its top, side and bottom faces
+ * One row per id, in id order:
+ *   hardness — seconds of mining (Infinity never breaks)
+ *   mass     — kilograms the block adds
+ *   span     — how far it can reach over air before it must fall
+ *   tiles    — atlas tile per face: top, side, bottom
  */
 export const BLOCK_KINDS = [
   { id: AIR, key: 'air', name: 'Air', color: '#000000', hardness: 0, mass: 0, span: 0, solid: false, opaque: false, glow: false, tiles: null },
@@ -50,7 +50,7 @@ export const BLOCK_KINDS = [
   { id: SCAFFOLD, key: 'scaffold', name: 'Scaffold', color: '#c99a5a', hardness: 0.3, mass: 300, span: 5, solid: true, opaque: true, glow: false, temporary: 20, tiles: { top: 'scaffold', side: 'scaffold', bottom: 'scaffold' } },
 ];
 
-/** Hotbar order. Five kinds only: this run is about load, not recipes. Flags mark checkpoints. */
+/** Hotbar order: this run is about load, not recipes. Flags double as checkpoints. */
 export const PLACEABLE_KINDS = [STONE, TIMBER, GIRDER, KEYSTONE, SCAFFOLD, FLAG, LANTERN];
 
 /** The station that trades ember ore for girders. */
@@ -63,7 +63,7 @@ export function blockKind(id) {
   return BLOCK_KINDS[id] ?? BLOCK_KINDS[AIR];
 }
 
-/** Does the block stop the player and hide what is behind it? */
+/** Does the block stop the player and hide what lies behind it? */
 export function isSolid(id) {
   return blockKind(id).solid;
 }
@@ -83,7 +83,7 @@ export function isMineable(id) {
   return id !== AIR && Number.isFinite(blockKind(id).hardness);
 }
 
-/** '#rrggbb' to [r, g, b] with each channel in 0..1. */
+/** '#rrggbb' to [r, g, b], each channel 0..1. */
 export function colorToRgb(hex) {
   const packed = Number.parseInt(hex.slice(1), 16);
   return [((packed >> 16) & 255) / 255, ((packed >> 8) & 255) / 255, (packed & 255) / 255];

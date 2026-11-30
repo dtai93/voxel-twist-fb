@@ -1,12 +1,12 @@
 // The proof load: a stone mule sent across a bridge the player actually built.
 //
-// This is a second, optional challenge loop. It finds the longest bridge deck hanging over air,
-// rolls a mule from one end to the other, and asks the real load field at every step whether the
-// deck still holds. If it reaches the far end, the run earns a CERTIFIED stamp with the span and a
-// load rating ("SPAN 13 · HOLDS 4 t"); if a deck block vanishes or loses its hold under the cargo,
-// it fails and the mule falls with the debris.
+// A second, optional challenge loop. It finds the longest deck hanging over air, rolls a mule from
+// one end to the other, and asks the real load field at every step whether the deck still holds. If
+// it reaches the far end the run earns a CERTIFIED stamp with the span and a load rating
+// ("SPAN 13 · HOLDS 4 t"); if a deck block vanishes or loses its hold under the cargo, it fails and
+// the mule goes down with the debris.
 //
-// Pure simulation: no three.js, no DOM. test able under node --test.
+// Pure simulation: no three.js, no DOM, testable under node --test.
 
 import { AIR } from './blocks.js';
 import { isBridgeCell } from './span.js';

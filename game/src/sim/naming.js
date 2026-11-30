@@ -1,7 +1,7 @@
-// Every valley gets a name of its own, generated from its seed: a rift number and a two-word
-// epithet drawn from the game's own vocabulary of load, stone and patient work. The title card, the
-// HUD and the end cards all read the same name for the same seed, so a shared screenshot and a
-// played run always agree. Pure and deterministic: no three.js, no DOM.
+// Every valley gets a name of its own, drawn from its seed: a rift number and a two-word epithet
+// from this game's vocabulary of load, stone and patient work. The title card, the HUD and the end
+// cards all read the same name for the same seed, so a shared screenshot and a played run agree.
+// Pure and deterministic: no three.js, no DOM.
 
 const EPITHETS = [
   'The Amber Vigil',

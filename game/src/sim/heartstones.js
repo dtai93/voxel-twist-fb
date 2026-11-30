@@ -1,7 +1,7 @@
-// Where the expedition happens: five heartstones, the forge beside the spawn and the beacon on the
-// far plateau. This module chooses sites and checks reach, and it writes finds into the voxel grid
-// so the mesher and the load rule treat them like any other block. Deterministic, and always on
-// solid rock: a heartstone never floats. Pure simulation.
+// Where the expedition happens: five finds, the forge beside the spawn, and the beacon on the far
+// plateau. This module chooses the sites, checks reach, and writes each find into the voxel grid so
+// the mesher and the load rule treat it like any other block. Deterministic, and always on solid
+// rock: a find never floats.
 //
 // Teaching order of the sites:
 //   1. the ruined tower on the start plateau    (walk in, press E)
@@ -89,15 +89,14 @@ function findTowerSite(world, info) {
 }
 
 /**
- * A broken stone tower: 5x5 shell, a doorway, one collapsed corner, a flagged floor and a
- * heartstone standing inside. Every wall block rests on the one below, so the ruin is stable as
- * built.
+ * A broken stone tower: 5x5 shell, a doorway, one collapsed corner, a flagged floor and a find
+ * standing inside. Every wall block rests on the one below, so the ruin is stable as built.
  */
 function buildRuinedTower(world, site) {
   const { x, y, z } = site;
-  // Level the footprint to the chosen floor height first. On a rolling plateau a corner can sit a
-  // block lower, and a wall raised from the average would start with air under it: exactly the
-  // floating ruin this game is about not having.
+  // Level the footprint to the chosen floor first. On a rolling plateau a corner can sit a block
+  // lower, and a wall raised from the average would start with air under it: exactly the floating
+  // ruin this game is about not having.
   for (let dz = -TOWER_HALF; dz <= TOWER_HALF; dz += 1) {
     for (let dx = -TOWER_HALF; dx <= TOWER_HALF; dx += 1) {
       const top = world.topSolidY(x + dx, z + dz);
@@ -135,7 +134,7 @@ function buildRuinedTower(world, site) {
 
 /**
  * A cave shelf: open, solid rock beneath, two blocks of headroom, at least five below the surface,
- * away from the chasm cut and touching a wall. Deterministic full scan; closest to `prefer` wins.
+ * clear of the chasm cut and touching a wall. Deterministic full scan; closest to `prefer` wins.
  */
 function findCaveShelf(world, prefer, { minY = 8, maxY = 26, minDistance = 14 } = {}) {
   let best = null;
@@ -206,7 +205,7 @@ function placeForge(world, info) {
 }
 
 /**
- * Write the five finds, the tower and the forge into a generated world. Returns the sites in
+ * Write the five finds, the tower and the forge into a generated valley. Returns the sites in
  * teaching order plus the forge cell, and fills info.heartstones / info.forge.
  */
 export function placeHeartstones(world, info) {
@@ -216,7 +215,7 @@ export function placeHeartstones(world, info) {
   const towerHeart = buildRuinedTower(world, towerSite);
   sites.push({ id: 'tower', label: 'The ruined tower', place: 'ruined tower', ...towerHeart });
 
-  /** Last-resort find on open ground, so a seed can never ship fewer than five heartstones. */
+  /** Last-resort find on open ground, so a seed can never ship fewer than five finds. */
   function groundSite(prefer, id, label, place) {
     const spot = groundNear(world, prefer.x, prefer.z, 16) ?? { x: prefer.x, y: 30, z: prefer.z };
     const cell = { x: spot.x, y: spot.y + 1, z: spot.z };
@@ -261,8 +260,8 @@ export function placeHeartstones(world, info) {
 }
 
 /**
- * What the compass points at: the nearest find still out in the world, else the beacon once all
- * finds are taken, or null when the run is already won.
+ * What the compass points at: the nearest find still out in the valley, else the beacon once every
+ * find is taken, or null when the run is already won.
  */
 export function nextObjective(sites, playerPosition, beacon, { delivered = 0, deliveredToWin = 5 } = {}) {
   if (delivered >= deliveredToWin) return null;
@@ -287,7 +286,7 @@ export function nextObjective(sites, playerPosition, beacon, { delivered = 0, de
   };
 }
 
-/** The nearest uncollected find within reach, or null. */
+/** The nearest untaken find within reach, or null. */
 export function heartstoneInReach(sites, playerPosition) {
   let best = null;
   for (const site of sites) {
@@ -303,7 +302,7 @@ export function heartstoneInReach(sites, playerPosition) {
   return best ? best.site : null;
 }
 
-/** Take a find out of the world and mark it. Returns the site, or null when out of reach. */
+/** Take a find out of the valley and mark it. Returns the site, or null when out of reach. */
 export function collectHeartstone(world, sites, playerPosition) {
   const site = heartstoneInReach(sites, playerPosition);
   if (!site) return null;

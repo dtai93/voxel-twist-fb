@@ -1,11 +1,11 @@
 // Three optional building contracts, offered every expedition: throw a long span, certify it with the
-// mule, and seat a keystone crown. They are not required to win — they are the game showing a player
-// what to try next. Progress is read from the run's own counters, so the card can never disagree
-// with the simulation. Pure and deterministic: no DOM, no three.js.
+// mule, and seat a keystone crown. None is needed to win — they are the game showing a player what to
+// try next. Progress is read from the run's own counters, so the card can never disagree with the
+// simulation. Pure and deterministic: no DOM, no three.js.
 
 import { SCORE_WEIGHTS } from './run.js';
 
-/** The contract list. `progress` reads a run; `reward` is paid once when it completes. */
+/** The contract list. `progress` reads a run; `reward` is paid once, when it completes. */
 export const CONTRACTS = Object.freeze([
   {
     id: 'long-span',
@@ -60,7 +60,7 @@ export function newlyCompleted(run, paid = new Set()) {
   return contractRows(run).filter((row) => row.done && !paid.has(row.id));
 }
 
-/** Points for a completed contract (kept beside the run weights so the end card can explain it). */
+/** Points for a completed contract (beside the run weights so the end card can explain it). */
 export function contractReward(id) {
   return CONTRACTS.find((contract) => contract.id === id)?.reward ?? SCORE_WEIGHTS.contract;
 }

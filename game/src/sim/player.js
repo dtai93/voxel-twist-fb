@@ -1,6 +1,6 @@
 // The player's body: an axis-aligned box that walks, sprints, jumps and falls, with gravity and
 // per-axis collision against solid blocks. Pure simulation — no camera, no DOM — so the tests can
-// walk a body around without a browser.
+// walk a body around a headless valley.
 
 export const PLAYER_RADIUS = 0.3;
 export const PLAYER_HEIGHT = 1.78;
@@ -12,10 +12,10 @@ export const GRAVITY = 26;
 export const TERMINAL_FALL = 58;
 export const RESPAWN_Y = 1.5;
 
-// A box exactly touching a block rests on it rather than being inside it: probe a hair smaller.
+// A box exactly touching a block rests on it instead of being inside it: probe a hair smaller.
 const EPSILON = 1e-4;
 
-/** A fresh player at a spawn, facing yaw radians with the given pitch. */
+/** A fresh body at a spawn, facing yaw radians with the given pitch. */
 export function createPlayer(spawn, yaw = 0, pitch = 0) {
   return {
     x: spawn.x,
@@ -35,7 +35,7 @@ export function createPlayer(spawn, yaw = 0, pitch = 0) {
   };
 }
 
-/** Put the player back at a spawn, at rest. */
+/** Put the body back at a spawn, at rest. */
 export function respawnPlayer(player, spawn) {
   player.x = spawn.x;
   player.y = spawn.y;
@@ -48,7 +48,7 @@ export function respawnPlayer(player, spawn) {
   player.miningTarget = null;
 }
 
-/** Would the body at this position overlap any solid block? */
+/** Would a body at this position overlap any solid block? */
 export function isBlocked(world, x, y, z) {
   const minX = Math.floor(x - PLAYER_RADIUS + EPSILON);
   const maxX = Math.floor(x + PLAYER_RADIUS - EPSILON);

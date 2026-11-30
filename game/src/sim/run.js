@@ -1,14 +1,14 @@
-// One expedition, as a small state machine: three hearts, five finds to carry home, a clock, a
-// checkpoint and a score that only makes sense at the end. Victories and losses are decided here,
+// One expedition as a small state machine: three hearts, five finds to carry home, a clock, a
+// checkpoint and a score that only makes sense at the end. Victories and losses are settled here,
 // away from the renderer, so a bot can play by the same rules under `node --test`.
 //
-// The game loop reports events (a heart lost, a find picked up, a delivery, blocks placed or mined,
-// a span that outlived a tremor). This module owns the arithmetic and turns numbers into lines.
+// The loop reports events — a heart lost, a find taken, a delivery, blocks placed or mined, a span
+// that outlived a tremor. This module owns the arithmetic and turns numbers into lines.
 
 export const MAX_HEARTS = 3;
 export const DELIVERIES_TO_WIN = 5;
 
-/** Why a heart was lost, worded the way the game-over screen says it. */
+/** Why a heart was lost, worded the way the end card says it. */
 export const DEATH_REASONS = Object.freeze({
   bridge: 'Crushed by your own bridge',
   debris: 'Struck by falling debris',
@@ -16,7 +16,7 @@ export const DEATH_REASONS = Object.freeze({
   unknown: 'The valley took you',
 });
 
-/** Every score weight, in one table, so the victory card and the tests cannot disagree. */
+/** Every score weight in one table, so the victory card and the tests cannot disagree. */
 export const SCORE_WEIGHTS = Object.freeze({
   delivery: 250,
   collect: 40,
@@ -104,7 +104,7 @@ export function noteBlockPlaced(run) {
   run.blocksPlaced += 1;
 }
 
-/** One more block mined; ore is counted separately for the forge prompt and score sheet. */
+/** One more block mined; ore is counted separately for the forge prompt and the score sheet. */
 export function noteBlockMined(run, { ore = false } = {}) {
   if (run.status !== 'running') return;
   run.blocksMined += 1;
@@ -163,7 +163,7 @@ export function scoreBreakdown(run) {
   };
 }
 
-/** A mule reached the far pier: bank the stamp, keeping the best span for the end card. */
+/** An optional contract was sealed: add its reward to the run. */
 export function creditContract(run, reward) {
   run.contractsDone += 1;
   run.contractPoints += reward;

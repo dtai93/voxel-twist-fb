@@ -1,13 +1,12 @@
-// Seeded randomness for LOADSTONE.
+// Seeded randomness.
 //
-// Every draw in the game — the valley, ore seams, tree placement, the staged screenshots — comes
-// from a generator made here. No clock, no Math.random, no module-level mutable state: a seed is a
-// promise that the same world comes back.
+// One generator serves the whole game: terrain, ore, trees, staged screenshots. Reads the seed and
+// nothing else — no clock, no Math.random — so a seed is a promise that the same valley returns.
 
-/** Fold an integer or a string into a well-spread 32-bit seed (FNV-1a, then an avalanche). */
+/** FNV-1a over the seed's text, then an avalanche, so neighbouring seeds land far apart. */
 export function hashSeed(seed) {
-  let h = 2166136261;
   const text = String(seed);
+  let h = 2166136261;
   for (let i = 0; i < text.length; i += 1) {
     h ^= text.charCodeAt(i);
     h = Math.imul(h, 16777619);
@@ -19,8 +18,8 @@ export function hashSeed(seed) {
 }
 
 /**
- * Create a generator: a mulberry32 core with the handful of draws the world builder keeps asking
- * for. The internal counter is private; callers only see results.
+ * Build a generator (mulberry32 core) with the draws the world builder keeps asking for. The core
+ * state stays private; callers only ever see results.
  */
 export function createRng(seed) {
   let state = hashSeed(seed);
@@ -34,7 +33,7 @@ export function createRng(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
 
-  /** Integer in [0, max). */
+  /** Whole number in [0, max). */
   function int(max) {
     return Math.floor(next() * max);
   }
@@ -44,7 +43,7 @@ export function createRng(seed) {
     return min + next() * (max - min);
   }
 
-  /** Integer in [min, max], inclusive on both ends. */
+  /** Whole number in [min, max], both ends included. */
   function between(min, max) {
     return min + int(max - min + 1);
   }
@@ -54,14 +53,14 @@ export function createRng(seed) {
     return next() < p;
   }
 
-  /** One element of a non-empty array. */
+  /** One member of a non-empty array. */
   function pick(items) {
     return items[int(items.length)];
   }
 
   /**
-   * A child generator keyed by a label. Features draw from their own stream, so adding a new one
-   * later cannot shift the numbers older features already depend on.
+   * A child stream keyed by a label. Each feature draws from its own stream, so a feature added
+   * later cannot shift the numbers an older one already depends on.
    */
   function fork(label) {
     return createRng(`${seed}:${label}`);

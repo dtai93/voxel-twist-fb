@@ -1,9 +1,9 @@
 // The valley answers back.
 //
-// Tremors run on simulation time alone: the first at about fifty seconds, then with shrinking gaps,
-// so a build that was safe early becomes a gamble later. While one runs, every support decay in the
-// load rule is multiplied by the peak scale and weak spans shed pieces. A warning counts down
-// first. No randomness and no browser clock, so a replay shakes the same way.
+// Tremors run on simulation time alone: the first near fifty seconds, then with shrinking gaps, so a
+// build that was safe early becomes a gamble later. While one runs, every side and hanging decay in
+// the load rule is multiplied by the peak scale and weak spans shed pieces. A warning counts down
+// first. No randomness, no browser clock — a replay shakes the same way.
 
 export const TREMOR_PEAK_SCALE = 2.2;
 export const TREMOR_DURATION = 6;
@@ -30,8 +30,8 @@ export function createTremorSchedule({
   let index = 0;
   let started = false;
   let ended = false;
-  // Every heartstone delivered to the beacon raises the pressure: a higher peak multiplier and a
-  // shorter quiet between quakes. A fresh run starts at zero.
+  // Every find handed to the beacon raises the pressure: a higher peak and a shorter quiet. A fresh
+  // run starts at zero.
   let pressure = 0;
 
   function begin() {
@@ -53,7 +53,7 @@ export function createTremorSchedule({
     if (active && elapsed >= endsAt) finish();
     if (!active && elapsed >= nextStart) begin();
     const snapshot = state();
-    // The flags are cleared only after they are reported, so a forced or calmed tremor is never lost.
+    // Clear the flags only after they are reported, so a forced or calmed quake is never lost.
     started = false;
     ended = false;
     return snapshot;
@@ -82,13 +82,13 @@ export function createTremorSchedule({
     };
   }
 
-  /** Set the delivery pressure (0..5): stronger peaks, less quiet. */
+  /** Set delivery pressure (0..5): stronger peaks, less quiet. */
   function setPressure(level) {
     pressure = Math.max(0, Math.min(5, Math.trunc(level) || 0));
     return state();
   }
 
-  /** Start a tremor right now: the collapse shot and the tests use this. */
+  /** Start a tremor now: the collapse shot and the tests use this. */
   function force() {
     if (!active) begin();
     else ended = false;

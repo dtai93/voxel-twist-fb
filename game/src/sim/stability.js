@@ -1,30 +1,30 @@
-// The LOADSTONE rule, in numbers.
+// The rule, in numbers.
 //
-// Every solid cell holds a stability value from 0 to 100. A cell survives only if a neighbour can
-// pass it enough of its own stability, after a loss set by the block kind and by the direction the
-// load travels. Understone and the world floor are anchors at 100. Generated rock is monolithic and
-// loses almost nothing; player-laid blocks follow strict span budgets (girders lean furthest,
-// timber next, stone little, panes almost none; lanterns hang from above but cannot bridge).
-// Below 1 a cell falls.
+// Every solid cell carries a load value from 0 to 100. A cell stands only when some neighbour can
+// pass it enough of its own value, minus a loss set by the block kind and by the direction the load
+// travels. Understone and the world floor are anchors at 100. Generated rock is one cast mass and
+// loses almost nothing; player-laid blocks obey strict span budgets (girders reach furthest, timber
+// next, stone little, panes almost none; lanterns hang from above but cannot bridge). Under 1, a
+// cell falls.
 //
-// Three operations keep the Uint8Array honest: computeAllStability (boot, a change of tremor scale,
-// tests), recomputeStability (a local fixpoint seeded from an edit) and predictStability (the ghost
-// preview). Pure JavaScript: the Node tests drive it without a browser.
+// Three entry points keep the Uint8Array honest: computeAllStability (boot, a change of tremor
+// scale, tests), recomputeStability (a local fixpoint seeded from an edit) and predictStability
+// (the ghost preview). Plain JavaScript — the Node tests drive all of it without a browser.
 
 import { AIR, BARK, BEDROCK, DIRT, FLAG, FORGE, GIRDER, GLASS, GRASS, HEARTSTONE, KEYSTONE, LANTERN, LEAF, ORE, SCAFFOLD, STONE, TIMBER } from './blocks.js';
 
 /** Full load: an anchored cell. */
 export const STABILITY_MAX = 100;
-/** Anything under this is unsupported and leaves the world. */
+/** Below this a cell is unsupported and leaves the world. */
 export const UNSUPPORTED_BELOW = 1;
-/** A build below this is visibly failing: the lens paints it red, the label says it will fall. */
+/** Below this a build is visibly failing: the lens paints red and the label says it will fall. */
 export const FAILING_BELOW = 20;
-/** At or above this a block is comfortable: the lens paints it green. */
+/** At or above this a block is comfortable: the lens paints green. */
 export const SAFE_AT = 62;
 
 /**
- * Points lost as load passes into a block, split by where the support comes from: `below` (it
- * rests on it), `side` (it cantilevers off it) or `above` (it hangs from it).
+ * Load given up as support passes into a block, split by where the support arrives from: `below`
+ * (resting on it), `side` (cantilevering off it) or `above` (hanging from it).
  */
 export const SUPPORT_DECAY = {
   [GRASS]: { below: 2, side: 34, above: 60 },
@@ -38,11 +38,11 @@ export const SUPPORT_DECAY = {
   [BEDROCK]: { below: 0, side: 0, above: 0 },
   [LEAF]: { below: 8, side: 12, above: 26 },
   [BARK]: { below: 2, side: 10, above: 22 },
-  // Heartstones are finds, not building stock: they sit where the valley grew them.
+  // Finds are not building stock: they sit where the valley grew them.
   [HEARTSTONE]: { below: 2, side: 30, above: 60 },
   [FORGE]: { below: 2, side: 26, above: 50 },
   [FLAG]: { below: 3, side: 34, above: 46 },
-  // A keystone is the one block that gives support back: seated at a crown it locks the stone
+  // The keystone is the one block that gives support back: seated at a crown it locks the stone
   // around it, so a real arch beats a flat slab. Scaffold is cheap, quick and temporary.
   [KEYSTONE]: { below: 1, side: 3, above: 26 },
   [SCAFFOLD]: { below: 2, side: 20, above: 40 },
@@ -60,15 +60,15 @@ const NEIGHBOURS = [
   [0, 1, 0],
 ];
 
-/** How much stability a kind gives up for load arriving from one direction. */
+/** How much a kind gives up for load arriving from one direction. */
 export function decayFor(id, direction, natural = false, scale = 1) {
   const rule = SUPPORT_DECAY[id] ?? FALLBACK_DECAY;
   let base = rule[direction] ?? FALLBACK_DECAY[direction];
-  // Undisturbed rock is one cast mass: pressing down is free, hanging off it nearly so. Cliffs and
+  // Undisturbed rock is monolithic: pressing down is free, hanging off it nearly so. Cliffs and
   // caves therefore stand until a player cuts into them.
   if (natural) base = direction === 'below' ? 0 : Math.min(base, 2);
   if (base === 0) return 0;
-  // A tremor shakes spans sideways, never the column underneath them: vertical loss is unscaled.
+  // A tremor shakes spans sideways, never the column under them: vertical loss is unscaled.
   if (direction === 'below') return base;
   return Math.ceil(base * scale);
 }
@@ -84,12 +84,12 @@ export function cellFromIndex(world, index) {
 
 /** A keystone is seated when at least two stones or keystones press against it like a crown. */
 export function keystoneSeated(world, x, y, z) {
-  let seated = 0;
+  let presses = 0;
   for (const [dx, dy, dz] of NEIGHBOURS) {
     const id = world.get(x + dx, y + dy, z + dz);
-    if (id === STONE || id === KEYSTONE) seated += 1;
+    if (id === STONE || id === KEYSTONE) presses += 1;
   }
-  return seated >= 2;
+  return presses >= 2;
 }
 
 /** Anchors: understone, anything on the world floor, and a seated keystone. */
@@ -112,16 +112,15 @@ export function createStabilityField(world) {
   };
 }
 
-/** Stored stability at a cell; 0 for air or off-grid. */
+/** Stored load at a cell; 0 for air or off-grid. */
 export function stabilityAt(field, x, y, z) {
   if (!field.world.inBounds(x, y, z)) return 0;
   return field.values[field.world.indexOf(x, y, z)];
 }
 
 /**
- * The best stability a kind can borrow from its six neighbours right now, one step only. This is
- * the whole rule in one function: the global and local passes below both use it, and so does the
- * ghost preview.
+ * The best load a kind can borrow from its six neighbours right now, one step only. The whole rule
+ * lives here: the global and local passes both call it, and so does the ghost preview.
  */
 export function supportForCell(world, values, x, y, z, id, natural, scale = 1) {
   const { width, depth, data } = world;
@@ -173,8 +172,8 @@ function relaxValues(field, seeds, scale) {
 }
 
 /**
- * A seated keystone locks its crown: it becomes an anchor and passes high support to the laid
- * stones around it, which then carry on normally. This is what makes a real arch the best bridge.
+ * A seated keystone locks its crown: it becomes an anchor and pushes high support into the laid
+ * stones around it, which then carry on normally. This is what lets a true arch beat a flat slab.
  */
 export function applyKeystoneLocks(field) {
   const { world, values } = field;
@@ -194,15 +193,15 @@ export function applyKeystoneLocks(field) {
     for (let dx = -2; dx <= 2; dx += 1) {
       for (let dz = -2; dz <= 2; dz += 1) {
         for (let dy = 0; dy <= 2; dy += 1) {
-          const distance = Math.abs(dx) + Math.abs(dz) + dy;
-          if (distance > 2 || distance === 0) continue;
+          const reach = Math.abs(dx) + Math.abs(dz) + dy;
+          if (reach > 2 || reach === 0) continue;
           const nx = x + dx;
           const ny = y + dy;
           const nz = z + dz;
           if (nx < 0 || nz < 0 || nx >= width || nz >= depth || ny >= world.height) continue;
           const ni = nx + width * (nz + depth * ny);
           if (data[ni] !== STONE || world.natural[ni] === 1) continue;
-          const candidate = 92 - 7 * distance;
+          const candidate = 92 - 7 * reach;
           if (candidate > values[ni]) {
             values[ni] = candidate;
             seeds.push(ni);
@@ -219,9 +218,9 @@ export function applyKeystoneLocks(field) {
 /**
  * Solve the whole field outward from the anchors.
  *
- * Bucket queue (Dial's algorithm): sweep levels from 100 down to 1, finalising cells as their best
- * reachable value is found. A transfer never gains load, so each cell enters the queue only a few
- * times and the world solves in one near-linear pass instead of repeated relaxation.
+ * Dial's bucket queue: sweep levels from 100 down to 1 and finalise cells as their best reachable
+ * value is found. A transfer never gains load, so each cell enters a bucket only a few times and
+ * the valley solves in one near-linear pass rather than repeated relaxation.
  */
 export function computeAllStability(field, { scale = 1 } = {}) {
   const { world, values } = field;
@@ -268,7 +267,7 @@ export function computeAllStability(field, { scale = 1 } = {}) {
         const ni = nx + width * (nz + depth * ny);
         const nid = data[ni];
         if (nid === AIR) continue;
-        // The offset runs source → neighbour, so a neighbour overhead takes support from below.
+        // The offset runs source -> neighbour, so an overhead neighbour takes support from below.
         const direction = dy > 0 ? 'below' : dy < 0 ? 'above' : 'side';
         const candidate = level - decayFor(nid, direction, world.natural[ni] === 1, scale);
         if (candidate >= 1 && candidate > values[ni]) {
@@ -288,8 +287,8 @@ export function computeAllStability(field, { scale = 1 } = {}) {
 
 /**
  * Re-solve only what an edit can reach: seed the queue with the changed cells, then let any value
- * that really moves push its neighbours. Every transfer loses at least one point, so the flood dies
- * out within a span's worth of cells instead of crossing the world.
+ * that really moves push its neighbours. Every transfer loses at least one point, so the flood
+ * dies out within a span's worth of cells instead of crossing the valley.
  */
 export function recomputeStability(field, changedCells, { scale = field.scale } = {}) {
   if (scale !== field.scale) return computeAllStability(field, { scale });
@@ -390,7 +389,7 @@ export function predictStability(field, x, y, z, id) {
   return supportForCell(world, values, x, y, z, id, false, field.scale);
 }
 
-/** Bucket a stability number for the HUD and the lens. */
+/** Bucket a load number for the HUD and the lens. */
 export function stabilityVerdict(value) {
   if (value < UNSUPPORTED_BELOW) return 'falls';
   if (value < FAILING_BELOW) return 'failing';

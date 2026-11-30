@@ -1,4 +1,4 @@
-// Scaffold timber is the builder's cheat with a clock: it holds while you place the real stone, then
+// Scaffold timber is the builder's cheat with a clock: it holds while you set the real stone, then
 // drops away. This module owns only that clock — a ledger of placed cells and the run time at which
 // each gives way. The caller removes the blocks and lets the load field re-solve.
 //
@@ -42,7 +42,7 @@ export function createScaffoldLedger({ lifetime = SCAFFOLD_LIFETIME } = {}) {
     return entry ? entry.expiresAt - now : null;
   }
 
-  /** Cells that are within `seconds` of giving way, for a dust/creak warning. */
+  /** Cells within `seconds` of giving way, for a dust/creak warning. */
   function aboutToGo(now, seconds = SCAFFOLD_WARNING) {
     const soon = [];
     for (const entry of timers.values()) {
